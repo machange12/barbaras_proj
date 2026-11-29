@@ -18,6 +18,7 @@ export function EntryList({
         return (
           <Link
             className="entry-row group grid gap-4 border-b border-gold/20 py-8 sm:grid-cols-[4rem_1fr_auto] sm:items-start sm:gap-6 lg:py-10"
+            data-entry-slug={entry.slug}
             key={entry.slug}
             to={`/${section.slug}/${entry.slug}`}
           >

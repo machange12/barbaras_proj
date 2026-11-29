@@ -1,42 +1,62 @@
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { sections, site } from '../content';
-import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { rooms } from '../content/rooms';
 
+/** 404, in the voice of the book. */
 export function NotFoundPage() {
-  useDocumentTitle(`Page not found — ${site.masthead}`);
+  const links = rooms.filter((room) => room.id !== 'foyer');
 
   return (
-    <main className="paper-texture flex min-h-svh items-center px-5 py-20 sm:px-8 lg:px-10">
-      <div className="mx-auto w-full max-w-3xl">
-        <p className="kicker">404 · Missing page</p>
-        <h1 className="mt-5 font-display text-[clamp(2.8rem,8vw,5.5rem)] leading-[0.95] text-ivory">
-          This page has slipped from the binding.
-        </h1>
-        <p className="mt-6 max-w-xl text-lg leading-relaxed text-ivory/65">
-          The page you asked for is not part of the archive. Return to the beginning
-          or choose a section below.
-        </p>
+    <div className="room" data-room="missing">
+      <div className="room__scroll">
+        <div className="room__inner">
+          <p className="kicker">404 · Missing page</p>
+          <h1 className="room__title mt-5">This page has slipped from the binding.</h1>
+          <p className="room__lede mt-6">
+            The page you asked for is not part of the archive. Return to the beginning
+            or choose a room below.
+          </p>
 
-        <div className="mt-10 flex flex-wrap gap-3">
-          <Link
-            className="inline-flex items-center gap-3 border border-gold/40 px-5 py-3 font-ui text-[0.62rem] uppercase tracking-[0.22em] text-gold transition-colors hover:border-gold hover:text-ivory"
-            to="/"
-          >
-            <ArrowLeft aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
-            Home
-          </Link>
-          {sections.map((section) => (
-            <Link
-              className="inline-flex items-center border border-gold/20 px-5 py-3 font-ui text-[0.62rem] uppercase tracking-[0.22em] text-ivory/65 transition-colors hover:border-gold/60 hover:text-ivory"
-              key={section.slug}
-              to={`/${section.slug}`}
-            >
-              {section.title}
+          <hr className="room__rule" />
+
+          <div className="room-index">
+            <Link className="room-index__item" to="/">
+              <span aria-hidden="true" className="room-index__number">
+                00
+              </span>
+              <span className="room-index__body">
+                <span className="room-index__title">Foyer</span>
+                <span className="room-index__meta">The entrance hall — every room, and what it holds.</span>
+              </span>
+              <span aria-hidden="true" className="room-index__mark">
+                →
+              </span>
             </Link>
-          ))}
+
+            {links.map((room) => (
+              <Link className="room-index__item" key={room.id} to={room.path}>
+                <span aria-hidden="true" className="room-index__number">
+                  {String(room.index).padStart(2, '0')}
+                </span>
+                <span className="room-index__body">
+                  <span className="room-index__title">{room.title}</span>
+                  <span className="room-index__meta">{room.description}</span>
+                </span>
+                <span aria-hidden="true" className="room-index__mark">
+                  →
+                </span>
+              </Link>
+            ))}
+          </div>
+
+          <nav aria-label="Return" className="room__turns">
+            <Link className="room__turn" to="/">
+              <ArrowLeft aria-hidden="true" size={14} strokeWidth={1.5} />
+              Return to the beginning
+            </Link>
+          </nav>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

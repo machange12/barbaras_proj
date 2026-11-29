@@ -2,7 +2,7 @@
 
 ## Project Transformation: The Reading Salon -> BARBIE
 
-**Status:** Static V1 implemented and verified. Awaiting real content.
+**Status:** Stage 1 (redesign foundations) implemented and verified end to end. Awaiting real content and Stage 2+.
 
 ---
 
@@ -85,7 +85,7 @@
 - [x] **Bug fixed (only confirmed one):** on short viewports the fixed, `overflow: hidden` entrance clipped its content — the "Enter without animation" control was unreachable (844×390: content 755px, skip at y=693). `frontend/src/styles/global.css`: entrance now flex-centers with `margin-block: auto` and scrolls if needed; decorative backdrop layers pinned to the viewport so they no longer inflate the scroll area; a `max-height: 560px` rule scales the book so it fits without scrolling (title now measured to fit the cover frame at every tested size).
 - [x] Re-verified after the fix: 35/35 entrance/nav/mobile checks, 18/18 entry-rendering checks, 18/18 viewport-edge checks; `npm run lint` and `npm run build` pass.
 
-### Stage 1 — Redesign foundations (in progress, 2026-11-27)
+### Stage 1 — Redesign foundations (complete, 2026-11-27 → 2026-11-29)
 
 - [x] **Audit assumptions accepted** (`docs/AUDIT.md`): canonical legacy slugs
   kept (`/essays`, `/notes`, `/creative-work`, `/library`, `/about`) with the
@@ -124,19 +124,104 @@
   (room accents, room index) all imported from `global.css`.
 - [x] Superseded `EntranceScreen.tsx` moved to `frontend/legacy/` (source
   preserved; no longer part of the bundle).
-- [x] `npm run lint` and `npm run build` pass; bundle unchanged at
-  620.14 kB / 193.26 kB gzip (baseline for the Stage 4 bundle report).
-- [ ] Remaining Stage 1: room router + aliases, page-turn engine, reading
-  view overlay, shell chrome, sound/motion toggles, room components.
+- [x] **Room router** — `app/AppRouter.tsx` builds its route table from the
+  registry: `/:room` for all eight rooms, `/:room/:slug` reading views inside
+  the four content rooms, `<Navigate>` aliases (`/reading-chamber`,
+  `/observation-room`, `/theatre`), and `*` → 404. `content/rooms.ts` grew the
+  pure helpers everything else reads: `normalizePath`, `parseReadingPath`,
+  `roomKeyForPath`, `adjacentRoomPath`, `roomDistance`, `flipsFor`,
+  `readHistoryIndex` / `directionFor` (history-derived turn direction) and
+  `documentTitleFor`.
+- [x] **Page-turn engine** — `pageturn/PageTurnStage.tsx` (459 lines): an
+  under-layer carrying the live room plus a hinged leaf that carries the room
+  being left; engine-written hinge angle, projected width and per-slice
+  shading so light tracks the angle frame by frame; navigation turns,
+  pointer drag with commit/cancel thresholds, Arrow/PageUp/PageDown keys,
+  corner-peel controls, multi-leaf jumps for long room distances, history
+  direction, and reduced-motion / no-3D fallbacks. `lib/easing.ts` holds the
+  shared curve + clamp.
+- [x] **Reading view overlay** — `reading/ReadingView.tsx`: full-screen ivory
+  sheet portalled to `document.body` at its own URL, opens from the chosen
+  piece (`--reading-origin`), `role="dialog"` + `aria-modal`, focus moved in
+  and trapped, focus restored to the piece on close, Escape and history-aware
+  close, prev/next adjacency, gilt progress bar with percent readout, and
+  A−/A+ text sizing bound to the shared `--reading-scale`.
+- [x] **Shell chrome** — `RootLayout` rewritten as the room shell
+  (`shell.css`): skip link, `RoomChrome` (brand, current room, index/sound/
+  motion controls), page-turn host, `ShellFooter` colophon, polite
+  `aria-live` region announcing each arrival. Superseded `SiteHeader` /
+  `SiteFooter` moved to `frontend/legacy/`.
+- [x] **Room index overlay** — `layout/RoomIndexOverlay.tsx`: `aria-modal`
+  table of contents over all eight rooms with `aria-current` on the active
+  room, Escape to close, closes on navigation.
+- [x] **Room components** — `pages/foyer/FoyerPage.tsx` (masthead, selected
+  writing, recent, the eight-room index, about teaser) and
+  `pages/room/RoomPage.tsx` (breadcrumb, kicker, title, lede, entry list or
+  labelled empty state, previous/next room turns, reading-view `Outlet`).
+- [x] **Per-route titles** — `app/useRouteDocumentTitle.ts` derives title,
+  meta description and the live-region announcement from the canonical path,
+  so the title stays correct while a reading sheet and its room are both
+  mounted.
+- [x] **Entrance replay + focus handoff** — footer "Enter again" clears
+  `barbie:entered` and reloads in place; entering now moves focus to the
+  page-turn region instead of leaving it on `<body>`.
+- [x] **44 px targets** — footer room links and the replay control raised to
+  `var(--tap)`.
+- [x] `npm run lint` and `npm run build` pass; bundle 629.35 kB / 195.90 kB
+  gzip JS and 75.69 kB / 14.91 kB gzip CSS (Stage 1 started at 620.14 /
+  193.26 kB; CSS grew from 39.36 kB when the stylesheet was split).
+
+
+### 2026-11-29 — Stage 1 verification (headless Chromium)
+
+- [x] **Entry-rendering suite: 109/109 pass, zero console/page errors**, run
+  against a production build with two temporary essay fixtures in place.
+  Covers: entrance (dialog, seal press sequence, shell mounted inert behind
+  the cover, sessionStorage memory, skip path at 1280×800 and 390×844,
+  `prefers-reduced-motion` crossfade); shell chrome, footer, live region,
+  page-turn host; all eight rooms (chrome label, `document.title`, arrival
+  announcement, no horizontal overflow); the three aliases redirecting to
+  their canonical slugs; 404 chrome and title; room index (open,
+  `aria-modal`, `aria-current`, eight links, Escape); page-turn (peel click,
+  ArrowRight/ArrowLeft, pointer drag lift + commit, browser back, leaf
+  cleanup, reduced-motion turn); reading view (own URL, dialog semantics,
+  focus into and around the sheet, markdown h2/blockquote, computed reading
+  time, percent readout, A+ text scale, focus trap, prev/next adjacency,
+  Escape close with focus restored to the piece, closing after a step lands
+  in the room, deep link, unknown slug); preferences (sound default OFF then
+  ON and persisted, motion toggle writing `html[data-motion]`); mobile pass
+  over all eight rooms plus index navigation.
+- [x] **Empty-content suite: 39/39 pass, zero console/page errors**, run
+  after removing the fixtures. Confirms every room still shows its labelled
+  empty state, no piece count is printed with no entries, no entry links
+  exist anywhere, every `/:room/:slug` path renders the reserved not-found
+  sheet, the About biography placeholder is still reserved and un-invented,
+  a fresh session still greets a deep link, the footer "Enter again" replay
+  returns the cover in place and re-sets the session memory, focus is handed
+  to `#main-content` on entering, and every footer control meets 44 px.
+- [x] Temporary fixtures removed (`content/entries/essays.ts` restored to an
+  empty array); `npm run lint` and `npm run build` pass on the final tree.
 
 
 ---
 
 ## Remaining Work
 
-- [ ] **Publish real content.** All four `src/content/entries/*.ts` arrays are intentionally empty; every section shows a labelled empty state. Add only original work.
+- [ ] **Publish real content.** All four `src/content/entries/*.ts` arrays are intentionally empty; every room shows a labelled empty state. Add only original work.
+- [ ] **Stage 2+ redesign requirements** (see `docs/AUDIT.md` §8): fully
+  dressed room environments (lighting, ambient motion, ornament beyond the
+  registered palette accents), the interactive features — Intellectual
+  Genealogy, Index of Ideas, Red Thread, Marginalia, Cabinet drawers,
+  Unfinished Archive cards, Books Read shelf with filters — the §8 content
+  model with typed relationships and build-time validation, and
+  `docs/CONTENT_MODEL.md`.
+- [ ] **Tests**: content validation, router/history logic and
+  sound-preference persistence (`vitest`, already justified as a dev-only
+  addition) plus `docs/TEST_CHECKLIST.md`.
+- [ ] **Performance**: per-room code splitting, lazy graph/audio/particles,
+  and the before/after bundle report (current: 629.35 kB / 195.90 kB gzip JS,
+  75.69 kB / 14.91 kB gzip CSS).
 - [ ] Optional authoring polish: featured flag, summaries, tags, and reading-time overrides per entry.
-- [ ] Optional: route-level code splitting to quiet the 620 kB bundle warning (single-page app, acceptable for V1).
 - [ ] Optional: trim legacy backend entries from the root `.gitignore`.
 
 ---
@@ -162,3 +247,7 @@
 | 2026-11-25 | Book entrance + page-turn transitions | Approved |
 | 2026-11-26 | Backend, auth, and salon surfaces removed; static-only deploy | Done |
 | 2026-11-26 | Render blueprint switched to static site with SPA rewrite | Done |
+| 2026-11-27 | Eight-room registry; legacy slugs stay canonical with room-name aliases | Approved |
+| 2026-11-29 | Five-section header navigation superseded by the room chrome + index | Superseded |
+| 2026-11-29 | Stage 1 complete: room router, page-turn engine, reading overlay, shell chrome | Done |
+| 2026-11-29 | Entrance replay ("Enter again") and focus handoff to the page-turn region | Done |

@@ -44,6 +44,10 @@ export function EntranceGate({ children }: { children: ReactNode }) {
     rememberEntry();
     setRevealed(true);
     setEntered(true);
+    /* the cover was a modal: hand focus to the room the reader has opened */
+    window.requestAnimationFrame(() => {
+      document.getElementById('main-content')?.focus();
+    });
   }, []);
 
   return (

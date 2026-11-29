@@ -193,7 +193,12 @@ export function normalizePath(pathname: string): string {
 }
 
 export function getRoomByPath(pathname: string): Room | undefined {
-  return bySegment.get(normalizePath(pathname) === '/' ? '' : normalizePath(pathname).slice(1));
+  return getRoomBySegment(normalizePath(pathname));
+}
+
+/** True when a path addresses a room itself rather than an entry inside it. */
+export function isRoomPath(pathname: string): boolean {
+  return normalizePath(pathname).split('/').filter(Boolean).length <= 1;
 }
 
 /** First path segment, mapped to a room (aliases included). */

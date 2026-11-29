@@ -39,6 +39,7 @@
   z-index: 3;
   transform-origin: left center;
   transform: rotateY(calc(var(--pt-a) * 1deg));
+  pointer-events: none;
 }
 
 .pt[data-dir='-1'] .pt__layer--leaf {
@@ -240,6 +241,11 @@
 .pt[data-3d='off'] .pt__cast,
 .pt[data-motion='reduced'] .pt__cast {
   display: none;
+}
+
+/* Reduced motion: a plain crossfade — no travelling page. */
+.pt[data-motion='reduced'] .pt__layer--leaf {
+  transform: none;
 }
 
 .pt[data-3d='off'],

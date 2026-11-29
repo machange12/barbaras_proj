@@ -13,7 +13,7 @@ export function FeaturedEntry({ entry }: { entry: WritingEntry }) {
   }
 
   return (
-    <Link className="group block" to={`/${entry.section}/${entry.slug}`}>
+    <Link className="group block" data-entry-slug={entry.slug} to={`/${entry.section}/${entry.slug}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.62rem] uppercase tracking-[0.22em] text-muted">
         <span>{section.title}</span>
         <time dateTime={entry.date}>{formatDate(entry.date)}</time>

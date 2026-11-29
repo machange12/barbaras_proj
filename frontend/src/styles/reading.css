@@ -273,3 +273,13 @@
     box-shadow: none;
   }
 }
+
+.reading__pct {
+  flex: none;
+  min-width: 3.4em;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.16em;
+  text-align: right;
+  color: rgba(74, 22, 34, 0.7);
+}
