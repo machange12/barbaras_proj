@@ -5,7 +5,11 @@
 @import './entrance.css';
 @import './pageturn.css';
 @import './rooms.css';
+@import './ambient.css';
 @import './reading.css';
+@import './features.css';
+@import './exchange.css';
+@import './catalogue.css';
 
 @theme {
   --color-void: var(--c-void);

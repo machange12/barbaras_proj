@@ -1,54 +1,91 @@
-import type { SectionSlug } from './types';
-import { getSection } from './sections';
+import type { ContentType, RoomId } from './types';
+
+export type { RoomId } from './types';
 
 /**
- * Room registry — the single source of truth for URLs, order, chrome copy and
- * palette accents. Everything downstream (router, index, page turn, document
- * titles, per-room accents) reads from here.
+ * Room registry — THE config file for the archive: the full room list, every
+ * route and alias, and the catalogue binding for each room (which content
+ * types it holds and which component renders it).
  *
- * Canonical paths keep the four legacy slugs so no existing link breaks; the
- * room names are additional aliases (audit A1).
+ * The seven protected names are exact and must not be renamed or reinterpreted:
+ *   The Foyer · The Study of Self · The Discipline of the Body · The Private
+ *   Study · Intellectual Genealogy · The Red Thread · Unfinished Archive
+ * Everything else uses plain editorial names.
+ *
+ * Old routes keep working: every superseded path is listed in `aliases` and
+ * redirected by the router (including reading views, via `aliasRoutePairs`).
  */
 
-export type RoomId =
+/** How a room renders. */
+export type RoomRender =
   | 'foyer'
-  | 'reading-chamber'
-  | 'observation-room'
-  | 'theatre'
-  | 'library'
+  | 'list'
+  | 'shelf'
   | 'cabinet'
+  | 'genealogy'
+  | 'red-thread'
   | 'unfinished'
+  | 'index'
+  | 'exchange'
   | 'about';
+
+/**
+ * The ambient ornament a room is dressed with — decorative texture and slow
+ * motion layered behind the content (see `styles/ambient.css`). Purely
+ * visual: `aria-hidden`, never interactive, and disabled entirely when motion
+ * is reduced.
+ */
+export type RoomOrnament =
+  | 'lamplight'
+  | 'window'
+  | 'curtain'
+  | 'shelf'
+  | 'glass'
+  | 'paper'
+  | 'thread'
+  | 'ledger';
 
 export type Room = {
   id: RoomId;
   /** canonical path */
   path: string;
-  /** additional paths that redirect here */
+  /** superseded paths that redirect here (room level) */
   aliases: string[];
   /** position in the book — used for page-turn distance and the index */
   index: number;
   /** short label in chrome + index */
   navLabel: string;
-  /** room name (from the redesign brief) */
+  /** room name — exact for the seven protected rooms */
   title: string;
   /** kicker line above the room title */
   kicker: string;
   /** one-line description, used for meta description and the index */
   description: string;
-  /** legacy section this room reads from, if any */
-  section: SectionSlug | null;
   /** accent used for room chrome, rules and focus details */
   accent: string;
+  /** ambient decoration layered behind the room's content */
+  ornament: RoomOrnament;
+  /** which component renders the room */
+  render: RoomRender;
+  /** catalogue: the content types this room holds (empty = holds none) */
+  contentTypes: readonly ContentType[];
   /** placeholder shown while a room has no content */
   emptyTitle: string;
   emptyMessage: string;
 };
 
-const essaySection = getSection('essays');
-const notesSection = getSection('notes');
-const creativeSection = getSection('creative-work');
-const librarySection = getSection('library');
+/** Placeholder copy for rooms whose description the author has not supplied. */
+const PLACEHOLDER = '[PLACEHOLDER: needs author\u2019s writing]';
+
+function waiting(title: string): { emptyTitle: string; emptyMessage: string } {
+  return {
+    emptyTitle: title,
+    emptyMessage: `${PLACEHOLDER} Nothing has been catalogued in this room yet. The author\u2019s own words belong here.`,
+  };
+}
+
+const TO_SUPPLY =
+  `Description to be supplied by the author. ${PLACEHOLDER}`;
 
 export const rooms: readonly Room[] = [
   {
@@ -57,118 +94,283 @@ export const rooms: readonly Room[] = [
     aliases: [],
     index: 0,
     navLabel: 'Foyer',
-    title: 'Foyer',
+    title: 'The Foyer',
     kicker: 'The entrance hall',
     description: 'The way in: every room of the archive, and what it holds.',
-    section: null,
     accent: '#c9a45f',
+    ornament: 'lamplight',
+    render: 'foyer',
+    contentTypes: [],
     emptyTitle: 'The first page is blank.',
     emptyMessage:
       'New essays, notes, and creative work will appear here as they are written.',
   },
+
   {
-    id: 'reading-chamber',
+    id: 'essays',
     path: '/essays',
     aliases: ['/reading-chamber'],
     index: 1,
-    navLabel: 'Reading Chamber',
-    title: 'Reading Chamber',
-    kicker: essaySection?.kicker ?? '01 · Essays',
-    description: essaySection?.description ?? '',
-    section: 'essays',
+    navLabel: 'Essays',
+    title: 'Essays',
+    kicker: '01 · Essays',
+    description:
+      'Philosophical essays, analytical writing, and criticism. Longer arguments and close readings, kept for slow attention.',
     accent: '#8fb2e8',
-    emptyTitle: essaySection?.emptyTitle ?? 'No essays yet.',
-    emptyMessage: essaySection?.emptyMessage ?? '',
+    ornament: 'lamplight',
+    render: 'list',
+    contentTypes: ['essay'],
+    emptyTitle: 'No essays yet.',
+    emptyMessage:
+      'New essays and analytical writing will appear here as they are added to the archive.',
   },
   {
-    id: 'observation-room',
+    id: 'notes',
     path: '/notes',
     aliases: ['/observation-room'],
     index: 2,
-    navLabel: 'Observation Room',
-    title: 'Observation Room',
-    kicker: notesSection?.kicker ?? '02 · Notes',
-    description: notesSection?.description ?? '',
-    section: 'notes',
+    navLabel: 'Notes',
+    title: 'Notes',
+    kicker: '02 · Notes',
+    description:
+      'Short observations, fragments, and working thoughts. The smaller records that gather around a larger argument.',
     accent: '#d9a3ae',
-    emptyTitle: notesSection?.emptyTitle ?? 'No notes yet.',
-    emptyMessage: notesSection?.emptyMessage ?? '',
-  },
-  {
-    id: 'theatre',
-    path: '/creative-work',
-    aliases: ['/theatre'],
-    index: 3,
-    navLabel: 'Theatre',
-    title: 'Theatre',
-    kicker: creativeSection?.kicker ?? '03 · Creative Work',
-    description: creativeSection?.description ?? '',
-    section: 'creative-work',
-    accent: '#e0475c',
-    emptyTitle: creativeSection?.emptyTitle ?? 'No creative work yet.',
-    emptyMessage: creativeSection?.emptyMessage ?? '',
-  },
-  {
-    id: 'library',
-    path: '/library',
-    aliases: [],
-    index: 4,
-    navLabel: 'Library',
-    title: 'Library',
-    kicker: librarySection?.kicker ?? '04 · Library',
-    description: librarySection?.description ?? '',
-    section: 'library',
-    accent: '#d8b26a',
-    emptyTitle: librarySection?.emptyTitle ?? 'No reading notes yet.',
-    emptyMessage: librarySection?.emptyMessage ?? '',
-  },
-  {
-    id: 'cabinet',
-    path: '/cabinet',
-    aliases: [],
-    index: 5,
-    navLabel: 'Cabinet',
-    title: 'Cabinet of Curiosities',
-    kicker: '05 · Cabinet',
-    description: 'Objects kept for their strangeness, each with a label of its own.',
-    section: null,
-    accent: '#d9a3ae',
-    emptyTitle: 'The drawers are closed.',
+    ornament: 'window',
+    render: 'list',
+    contentTypes: ['note'],
+    emptyTitle: 'No notes yet.',
     emptyMessage:
-      'Curiosities and their handwritten labels will appear here as they are catalogued. TODO: author to supply.',
+      'Short reflections, observations, and working notes will appear here as they are written.',
+  },
+  {
+    id: 'books',
+    path: '/books',
+    aliases: ['/library'],
+    index: 3,
+    navLabel: 'Books',
+    title: 'Books',
+    kicker: '03 · Books',
+    description:
+      'Reading records and book notes. A record of what certain books made thinkable, questionable, or newly difficult.',
+    accent: '#d8b26a',
+    ornament: 'shelf',
+    render: 'shelf',
+    contentTypes: ['book'],
+    emptyTitle: 'No reading records yet.',
+    emptyMessage: 'Reflections on books and reading will appear here as they are written.',
+  },
+  {
+    id: 'collections',
+    path: '/collections',
+    aliases: ['/cabinet'],
+    index: 4,
+    navLabel: 'Collections',
+    title: 'Collections',
+    kicker: '04 · Collections',
+    description:
+      'Curated groups of related material: references kept together because they belong in the same conversation.',
+    accent: '#d9a3ae',
+    ornament: 'glass',
+    render: 'cabinet',
+    contentTypes: ['collection'],
+    emptyTitle: 'No collections yet.',
+    emptyMessage:
+      'Curated references and the groups they hold together will appear here as they are assembled. TODO: author to supply.',
+  },
+  {
+    id: 'creative-writing',
+    path: '/creative-writing',
+    aliases: ['/creative-work', '/theatre'],
+    index: 5,
+    navLabel: 'Creative Writing',
+    title: 'Creative Writing',
+    kicker: '05 · Creative Writing',
+    description:
+      'Stories, imaginative writing, and experiments in form. Fiction and other invented worlds kept alongside the essays.',
+    accent: '#e0475c',
+    ornament: 'curtain',
+    render: 'list',
+    contentTypes: ['creative'],
+    emptyTitle: 'No creative work yet.',
+    emptyMessage:
+      'Stories and creative pieces will appear here as they are added to the archive.',
+  },
+
+  /* --- protected rooms: names exact, copy reserved for the author --------- */
+  {
+    id: 'study-of-self',
+    path: '/study-of-self',
+    aliases: [],
+    index: 6,
+    navLabel: 'The Study of Self',
+    title: 'The Study of Self',
+    kicker: '06 · The Study of Self',
+    description: TO_SUPPLY,
+    accent: '#c9a45f',
+    ornament: 'lamplight',
+    render: 'list',
+    contentTypes: ['essay', 'note'],
+    ...waiting('This room is waiting for its writing.'),
+  },
+  {
+    id: 'discipline-of-the-body',
+    path: '/discipline-of-the-body',
+    aliases: [],
+    index: 7,
+    navLabel: 'The Discipline of the Body',
+    title: 'The Discipline of the Body',
+    kicker: '07 · The Discipline of the Body',
+    description: TO_SUPPLY,
+    accent: '#8fb2e8',
+    ornament: 'window',
+    render: 'list',
+    contentTypes: ['essay', 'note'],
+    ...waiting('This room is waiting for its writing.'),
+  },
+  {
+    id: 'private-study',
+    path: '/private-study',
+    aliases: [],
+    index: 8,
+    navLabel: 'The Private Study',
+    title: 'The Private Study',
+    kicker: '08 · The Private Study',
+    description: TO_SUPPLY,
+    accent: '#d8b26a',
+    ornament: 'lamplight',
+    render: 'list',
+    contentTypes: ['essay', 'note', 'collection'],
+    ...waiting('This room is waiting for its writing.'),
+  },
+  {
+    id: 'genealogy',
+    path: '/genealogy',
+    aliases: ['/intellectual-genealogy'],
+    index: 9,
+    navLabel: 'Intellectual Genealogy',
+    title: 'Intellectual Genealogy',
+    kicker: '09 · Intellectual Genealogy',
+    description:
+      'How ideas are related: thinkers, books, concepts and this archive\u2019s own writing, drawn from one relationship record.',
+    accent: '#8fb2e8',
+    ornament: 'thread',
+    render: 'genealogy',
+    contentTypes: [],
+    ...waiting('No connections have been recorded yet.'),
+  },
+  {
+    id: 'red-thread',
+    path: '/red-thread',
+    aliases: ['/the-red-thread'],
+    index: 10,
+    navLabel: 'The Red Thread',
+    title: 'The Red Thread',
+    kicker: '10 · The Red Thread',
+    description:
+      'The visible line between related works and concepts — the same relationship data, drawn.',
+    accent: '#e0475c',
+    ornament: 'thread',
+    render: 'red-thread',
+    contentTypes: [],
+    ...waiting('No threads have been drawn yet.'),
   },
   {
     id: 'unfinished',
     path: '/unfinished',
     aliases: [],
-    index: 6,
-    navLabel: 'Unfinished',
+    index: 11,
+    navLabel: 'Unfinished Archive',
     title: 'Unfinished Archive',
-    kicker: '06 · Unfinished',
+    kicker: '11 · Unfinished Archive',
     description: 'Drafts and fragments kept as they are: partial, marked, in progress.',
-    section: null,
     accent: '#e0475c',
+    ornament: 'paper',
+    render: 'unfinished',
+    contentTypes: ['work-in-progress'],
     emptyTitle: 'Nothing is pinned up yet.',
     emptyMessage:
       'Drafts, fragments and stalled pieces will be pinned here as they are set down. TODO: author to supply.',
+  },
+
+  /* --- editorial rooms ---------------------------------------------------- */
+  {
+    id: 'index',
+    path: '/index',
+    aliases: [],
+    index: 12,
+    navLabel: 'Index',
+    title: 'Index',
+    kicker: '12 · Index',
+    description: 'Every concept and theme in the archive, searchable, with what connects to it.',
+    accent: '#c9a45f',
+    ornament: 'ledger',
+    render: 'index',
+    contentTypes: [],
+    ...waiting('Nothing has been indexed yet.'),
+  },
+  {
+    id: 'exchange',
+    path: '/exchange',
+    aliases: [],
+    index: 13,
+    navLabel: 'The Exchange',
+    title: 'The Exchange',
+    kicker: '13 · The Exchange',
+    description:
+      'Responses, interpretations, counterarguments, the Question Room and private correspondence. Nothing is published until it is approved.',
+    accent: '#d9a3ae',
+    ornament: 'paper',
+    render: 'exchange',
+    contentTypes: ['question'],
+    emptyTitle: 'No questions have been asked yet.',
+    emptyMessage:
+      'Questions put to readers will appear in the Question Room as they are published. TODO: author to supply.',
   },
   {
     id: 'about',
     path: '/about',
     aliases: [],
-    index: 7,
+    index: 14,
     navLabel: 'About',
     title: 'About',
     kicker: 'About the archive',
     description:
       'What this archive is for, and the biographical note the author supplies.',
-    section: null,
     accent: '#c9a45f',
+    ornament: 'lamplight',
+    render: 'about',
+    contentTypes: [],
     emptyTitle: 'A biographical note will appear here.',
     emptyMessage:
-      'This space is reserved for the author’s own account of their work and intellectual life. No biography has been invented for it.',
+      'This space is reserved for the author\u2019s own account of their work and intellectual life. No biography has been invented for it.',
   },
 ];
+
+/** Sub-paths The Exchange reserves for its own screens (never reading views). */
+export const RESERVED_EXCHANGE_SLUGS = [
+  'questions',
+  'counterarguments',
+  'correspondence',
+  'respond',
+] as const;
+
+/**
+ * True for The Exchange's own screens rather than a reading view:
+ * `/exchange`, `/exchange/<reserved>`, `/exchange/respond/<room>/<slug>`.
+ * Used by titles and announcements so a question or a response form is never
+ * mistaken for a missing piece.
+ */
+export function isExchangeScreenPath(pathname: string): boolean {
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments[0] !== 'exchange') return false;
+  if (segments.length === 1) return true;
+  if (segments.length === 2) {
+    return (RESERVED_EXCHANGE_SLUGS as readonly string[]).includes(segments[1]);
+  }
+  return segments.length === 4 && segments[1] === 'respond';
+}
+
+/* --- lookups -------------------------------------------------------------- */
 
 const byId = new Map<string, Room>(rooms.map((room) => [room.id, room]));
 const bySegment = new Map<string, Room>();
@@ -208,6 +410,11 @@ export function getRoomBySegment(segment: string): Room | undefined {
   return bySegment.get(clean);
 }
 
+/** True when a room's catalogue is open to reading views at `/:room/:slug`. */
+export function roomHoldsEntries(room: Room | undefined): boolean {
+  return Boolean(room && room.contentTypes.length > 0);
+}
+
 /**
  * The room a path belongs to — including reading views (`/essays/some-slug`).
  * Returns null for unknown paths (404).
@@ -218,23 +425,27 @@ export function roomKeyForPath(pathname: string): RoomId | null {
   const room = getRoomBySegment(segments[0]);
   if (!room) return null;
   if (segments.length === 1) return room.id;
-  // a reading view only exists inside a room that has a content section
-  return room.section ? room.id : null;
+  return roomHoldsEntries(room) ? room.id : null;
 }
 
 /** Split a reading-view path into room + slug. */
 export function parseReadingPath(
   pathname: string,
-): { roomId: RoomId; section: SectionSlug; slug: string } | null {
+): { roomId: RoomId; slug: string } | null {
   const segments = pathname.split('/').filter(Boolean);
   if (segments.length !== 2) return null;
   const room = getRoomBySegment(segments[0]);
-  if (!room?.section) return null;
-  return { roomId: room.id, section: room.section, slug: segments[1] };
+  if (!room || !roomHoldsEntries(room)) return null;
+  return { roomId: room.id, slug: segments[1] };
 }
 
 export function pathForRoom(id: RoomId): string {
   return getRoom(id)?.path ?? '/';
+}
+
+/** Reading-view path for a slug inside a room. */
+export function pathForSlug(roomId: RoomId, slug: string): string {
+  return `${pathForRoom(roomId)}/${slug}`;
 }
 
 /** Neighbouring room in the book order; null at the ends. */
@@ -261,6 +472,18 @@ export function flipsFor(distance: number): number {
   return Math.min(3, distance);
 }
 
+/* --- redirects ------------------------------------------------------------ */
+
+/**
+ * Every superseded room path plus its reading views, as `{ alias, to }`
+ * pairs the router turns into `<Navigate>` routes.
+ */
+export function aliasRoutePairs(): { alias: string; to: string }[] {
+  return rooms.flatMap((room) =>
+    room.aliases.map((alias) => ({ alias, to: room.path })),
+  );
+}
+
 /* --- history direction ---------------------------------------------------- */
 
 /** `window.history.state.idx` is maintained by react-router. */
@@ -284,7 +507,8 @@ export function directionFor(
 /** Per-room document title (fallback to the site masthead). */
 export function documentTitleFor(room: Room | undefined, masthead: string): string {
   if (!room) return `Page not found — ${masthead}`;
-  if (room.id === 'foyer') return `${masthead} — A personal archive of thought, writing, and creative work`;
+  if (room.id === 'foyer')
+    return `${masthead} — A personal archive of thought, writing, and creative work`;
   if (room.id === 'about') return `About — ${masthead}`;
   return `${room.title} — ${masthead}`;
 }

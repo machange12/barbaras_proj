@@ -1,0 +1,338 @@
+/* =============================================================================
+   Ambient ornament — the decorative layer behind every room's content.
+
+   Each room registers an ornament in content/rooms.ts (`ornament`), and the
+   room frame renders it as an `aria-hidden`, pointer-events-free layer:
+
+       <div class="room__ambient" data-ornament="lamplight" />
+
+   Everything here is texture and slow light. It never carries information,
+   never receives focus, and it stops completely when motion is reduced
+   (html[data-motion="reduced"]) or the tab is hidden (html[data-hidden]).
+   ============================================================================= */
+
+.room > .room__ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* --- lamplight: a warm pool from above, dust drifting through it ---------- */
+
+.room__ambient[data-ornament='lamplight'] {
+  background: radial-gradient(
+    ellipse 64% 40% at 50% -10%,
+    color-mix(in srgb, var(--room-accent) 20%, transparent),
+    transparent 72%
+  );
+}
+
+.room__ambient[data-ornament='lamplight']::before,
+.room__ambient[data-ornament='lamplight']::after {
+  content: '';
+  position: absolute;
+  inset: -8%;
+  background-image:
+    radial-gradient(circle, rgba(243, 233, 215, 0.5) 0 1.4px, transparent 2px),
+    radial-gradient(circle, rgba(243, 233, 215, 0.32) 0 1px, transparent 1.7px),
+    radial-gradient(circle, rgba(243, 233, 215, 0.26) 0 1.2px, transparent 1.9px),
+    radial-gradient(circle, rgba(243, 233, 215, 0.4) 0 1px, transparent 1.7px);
+  background-position: 16% 26%, 63% 14%, 82% 58%, 34% 74%;
+}
+
+.room__ambient[data-ornament='lamplight']::before {
+  animation: ambient-drift-a 34s ease-in-out infinite alternate;
+}
+
+.room__ambient[data-ornament='lamplight']::after {
+  background-position: 72% 40%, 24% 62%, 54% 82%, 88% 22%;
+  animation: ambient-drift-b 47s ease-in-out infinite alternate;
+}
+
+/* --- window: a tall pane of night light, a slow sweep down it ------------ */
+
+.room__ambient[data-ornament='window']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 7%;
+  bottom: 0;
+  width: min(26%, 21rem);
+  border-inline: 1px solid color-mix(in srgb, var(--room-accent) 24%, transparent);
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 9rem,
+      color-mix(in srgb, var(--room-accent) 22%, transparent) 9rem calc(9rem + 1px)
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--room-accent) 15%, transparent),
+      transparent 74%
+    );
+  opacity: 0.8;
+}
+
+.room__ambient[data-ornament='window']::after {
+  content: '';
+  position: absolute;
+  top: -30%;
+  right: 7%;
+  width: min(26%, 21rem);
+  height: 34%;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(243, 233, 215, 0.09) 45%,
+    transparent
+  );
+  animation: ambient-sweep 38s linear infinite;
+}
+
+/* --- curtain: folds at the edges, a stage light between them -------------- */
+
+.room__ambient[data-ornament='curtain'] {
+  background: radial-gradient(
+    ellipse 52% 46% at 50% 16%,
+    color-mix(in srgb, var(--room-accent) 15%, transparent),
+    transparent 72%
+  );
+}
+
+.room__ambient[data-ornament='curtain']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(10, 7, 8, 0.34) 0 40px,
+    rgba(10, 7, 8, 0.1) 40px 44px,
+    transparent 44px 92px
+  );
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0 15%,
+    transparent 32%,
+    transparent 68%,
+    #000 85%
+  );
+  mask-image: linear-gradient(90deg, #000 0 15%, transparent 32%, transparent 68%, #000 85%);
+  animation: ambient-sway 17s ease-in-out infinite alternate;
+}
+
+/* --- shelf: the planks of the library, brass edge under each ------------- */
+
+.room__ambient[data-ornament='shelf'] {
+  background-image:
+    linear-gradient(180deg, rgba(243, 233, 215, 0.1), rgba(201, 164, 95, 0.34) 55%, rgba(0, 0, 0, 0.55)),
+    linear-gradient(180deg, rgba(243, 233, 215, 0.1), rgba(201, 164, 95, 0.34) 55%, rgba(0, 0, 0, 0.55)),
+    linear-gradient(180deg, rgba(243, 233, 215, 0.1), rgba(201, 164, 95, 0.34) 55%, rgba(0, 0, 0, 0.55));
+  background-repeat: no-repeat;
+  background-size: 86% 8px, 86% 8px, 86% 8px;
+  background-position: 7% 34%, 7% 64%, 7% 94%;
+}
+
+/* --- glass: reflections sliding across a case front ----------------------- */
+
+.room__ambient[data-ornament='glass'] {
+  background: radial-gradient(
+    ellipse 70% 50% at 50% 0%,
+    color-mix(in srgb, var(--room-accent) 12%, transparent),
+    transparent 74%
+  );
+}
+
+.room__ambient[data-ornament='glass']::before {
+  content: '';
+  position: absolute;
+  inset: -25%;
+  background: linear-gradient(
+    115deg,
+    transparent 32%,
+    rgba(243, 233, 215, 0.05) 42%,
+    rgba(243, 233, 215, 0.1) 46%,
+    transparent 57%,
+    transparent 68%,
+    rgba(243, 233, 215, 0.05) 76%,
+    transparent 86%
+  );
+  animation: ambient-glass 32s ease-in-out infinite alternate;
+}
+
+/* --- paper: scraps pinned up, barely breathing ---------------------------- */
+
+.room__ambient[data-ornament='paper']::before,
+.room__ambient[data-ornament='paper']::after {
+  content: '';
+  position: absolute;
+  width: clamp(6rem, 12vw, 10rem);
+  height: clamp(8rem, 16vw, 13rem);
+  border: 1px solid rgba(243, 233, 215, 0.13);
+  background: linear-gradient(180deg, rgba(243, 233, 215, 0.05), transparent 70%);
+}
+
+.room__ambient[data-ornament='paper']::before {
+  top: 9%;
+  left: 6%;
+  transform: rotate(-4deg);
+  animation: ambient-pin-a 15s ease-in-out infinite alternate;
+}
+
+.room__ambient[data-ornament='paper']::after {
+  top: 15%;
+  right: 7%;
+  transform: rotate(3.4deg);
+  animation: ambient-pin-b 19s ease-in-out infinite alternate;
+}
+
+/* --- thread: a line across the room with light running along it ----------- */
+
+.room__ambient[data-ornament='thread']::before,
+.room__ambient[data-ornament='thread']::after {
+  content: '';
+  position: absolute;
+  left: -12%;
+  width: 124%;
+  height: 1px;
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--room-accent) 70%, transparent) 18%,
+      color-mix(in srgb, var(--room-accent) 88%, transparent) 52%,
+      transparent 88%
+    ),
+    linear-gradient(90deg, transparent, rgba(243, 233, 215, 0.9), transparent);
+  background-size: 100% 100%, 18% 100%;
+  background-repeat: no-repeat;
+}
+
+.room__ambient[data-ornament='thread']::before {
+  top: 26%;
+  transform: rotate(13deg);
+  animation: ambient-thread-a 11s linear infinite;
+}
+
+.room__ambient[data-ornament='thread']::after {
+  top: 68%;
+  transform: rotate(-7deg);
+  animation: ambient-thread-b 14s linear infinite;
+}
+
+/* --- ledger: ruled paper and a margin rule ------------------------------- */
+
+.room__ambient[data-ornament='ledger'] {
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0 8.5rem,
+      color-mix(in srgb, var(--room-accent) 34%, transparent) 8.5rem calc(8.5rem + 1px),
+      transparent calc(8.5rem + 1px)
+    ),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 2.3rem,
+      rgba(243, 233, 215, 0.045) 2.3rem calc(2.3rem + 1px)
+    );
+}
+
+/* --- motion off ----------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) .room__ambient,
+  html:not([data-motion='full']) .room__ambient::before,
+  html:not([data-motion='full']) .room__ambient::after {
+    animation: none !important;
+  }
+}
+
+html[data-motion='reduced'] .room__ambient,
+html[data-motion='reduced'] .room__ambient::before,
+html[data-motion='reduced'] .room__ambient::after {
+  animation: none !important;
+}
+
+/* --- keyframes ------------------------------------------------------------ */
+
+@keyframes ambient-drift-a {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(2.5%, -3.5%, 0);
+  }
+}
+
+@keyframes ambient-drift-b {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-3%, 2.5%, 0);
+  }
+}
+
+@keyframes ambient-sweep {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(430%);
+  }
+}
+
+@keyframes ambient-sway {
+  from {
+    transform: translateX(-6px);
+  }
+  to {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes ambient-glass {
+  from {
+    transform: translateX(-5%);
+  }
+  to {
+    transform: translateX(5%);
+  }
+}
+
+@keyframes ambient-pin-a {
+  from {
+    transform: rotate(-4deg) translateY(0);
+  }
+  to {
+    transform: rotate(-3.2deg) translateY(4px);
+  }
+}
+
+@keyframes ambient-pin-b {
+  from {
+    transform: rotate(3.4deg) translateY(0);
+  }
+  to {
+    transform: rotate(2.8deg) translateY(-4px);
+  }
+}
+
+@keyframes ambient-thread-a {
+  from {
+    background-position: 0 0, -25% 0;
+  }
+  to {
+    background-position: 0 0, 125% 0;
+  }
+}
+
+@keyframes ambient-thread-b {
+  from {
+    background-position: 0 0, 125% 0;
+  }
+  to {
+    background-position: 0 0, -25% 0;
+  }
+}

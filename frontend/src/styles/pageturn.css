@@ -270,3 +270,60 @@
   letter-spacing: 0.24em;
   text-transform: uppercase;
 }
+
+/* --- a route chunk that failed to arrive ---------------------------------- */
+
+.chunk-boundary {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 0.6rem;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: clamp(1.5rem, 6vw, 4rem);
+  background: var(--c-paper);
+  color: var(--c-ink);
+}
+
+.chunk-boundary__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 3vw, 1.9rem);
+  font-weight: 500;
+}
+
+.chunk-boundary__note {
+  max-width: 42ch;
+  color: var(--c-ink-soft);
+  font-family: var(--font-body);
+  font-size: 0.98rem;
+  line-height: 1.6;
+}
+
+.chunk-boundary__action {
+  min-height: var(--tap);
+  margin-top: 0.4rem;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--c-ink) 35%, transparent);
+  background: transparent;
+  color: var(--c-ink);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.chunk-boundary__action:hover {
+  background: color-mix(in srgb, var(--c-ink) 7%, transparent);
+}
+
+.chunk-boundary__action:focus-visible {
+  outline: 2px solid var(--c-gold);
+  outline-offset: 2px;
+}
+
+/* the moderation console's own loading line (outside the book, no stage) */
+.chunk-pending {
+  padding: clamp(1.5rem, 5vw, 3rem);
+  color: var(--room-fg-muted);
+}

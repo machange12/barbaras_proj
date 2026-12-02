@@ -27,26 +27,39 @@
 }
 
 /* room-specific paper tints (kept subtle — the reading surface stays ivory) */
-.room[data-room='reading-chamber'] {
+.room[data-room='essays'] {
   --room-paper: #f3f1e6;
 }
 
-.room[data-room='observation-room'] {
+.room[data-room='notes'] {
   --room-paper: #f6efe9;
 }
 
-.room[data-room='theatre'] {
+.room[data-room='creative-writing'] {
   --room-paper: #f7eeea;
 }
 
-.room[data-room='library'] {
+.room[data-room='books'] {
   --room-paper: #f5f0e2;
 }
 
-.room[data-room='cabinet'] {
+.room[data-room='collections'] {
   --room-paper: #f6f0f1;
 }
 
+.room[data-room='study-of-self'],
+.room[data-room='discipline-of-the-body'],
+.room[data-room='private-study'] {
+  --room-paper: #f4f0e4;
+}
+
+.room[data-room='genealogy'],
+.room[data-room='index'] {
+  --room-paper: #f2f1e8;
+}
+
+.room[data-room='red-thread'],
+.room[data-room='exchange'],
 .room[data-room='unfinished'] {
   --room-paper: #f7f0ee;
 }
@@ -296,4 +309,37 @@
 .toc .room-index__item[aria-current='page'] {
   border-color: var(--room-accent);
   background: color-mix(in srgb, var(--room-accent) 16%, var(--c-paper));
+}
+
+/* -----------------------------------------------------------------------------
+   Reveal — fade + rise on first scroll into view (components/ui/Reveal).
+
+   CSS only: one IntersectionObserver toggles `data-shown`, no animation
+   library. Reduced motion (OS or the in-app toggle) shows content at once.
+   -------------------------------------------------------------------------- */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.6s ease-out,
+    transform 0.6s ease-out;
+}
+
+.reveal[data-shown='true'] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+html[data-motion='reduced'] .reveal {
+  opacity: 1;
+  transform: none;
+  transition: none;
 }

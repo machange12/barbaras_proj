@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# The Exchange submissions (file-backed store)
+.exchange/
+
+# Environment files — only the example template is committed
+.env
+.env.*
+!.env.example

@@ -1,4 +1,5 @@
 import {
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -7,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { preloadAdjacentPaths, preloadPath } from '../../app/preload';
+import { ChunkBoundary } from '../ui/ChunkBoundary';
 import {
   adjacentRoomPath,
   directionFor,
@@ -266,6 +269,18 @@ export function PageTurnStage({ children }: { children: ReactNode }) {
     if (surface) surface.scrollTop = leaf.scrollTop;
   }, [leaf]);
 
+  /* --- warming the next room ---------------------------------------------- */
+
+  /* The two neighbouring rooms, fetched shortly after every arrival, so the
+     common turn lands on a room that is already there. */
+  useEffect(() => {
+    if (!view.roomId) return undefined;
+    const timer = window.setTimeout(() => {
+      preloadAdjacentPaths(view.pathname);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [view.pathname, view.roomId]);
+
   /* --- gestures ------------------------------------------------------------- */
 
   const targetFor = useCallback(
@@ -278,6 +293,7 @@ export function PageTurnStage({ children }: { children: ReactNode }) {
     (dir: 1 | -1) => {
       const target = targetFor(dir);
       if (!target || flipRef.current) return;
+      preloadPath(target);
       navigate(target);
     },
     [navigate, targetFor],
@@ -316,6 +332,7 @@ export function PageTurnStage({ children }: { children: ReactNode }) {
         gestureRef.current = true;
         pending.dir = dir;
         pending.target = target;
+        preloadPath(target);
         stage.dataset.dragging = 'true';
         stage.setPointerCapture(event.pointerId);
         setLeaf(view.current, readScroll(stage));
@@ -383,6 +400,10 @@ export function PageTurnStage({ children }: { children: ReactNode }) {
   const previousRoom = targetFor(-1);
   const dir = flip?.dir ?? 1;
 
+  /* Shown wherever a chunk has not arrived yet — under the turning leaf, and
+     on the leaf itself when a turn overtakes a room still being fetched. */
+  const pending = <div className="pt__loading">Setting the page…</div>;
+
   return (
     <div
       aria-label="Archive pages"
@@ -404,7 +425,11 @@ export function PageTurnStage({ children }: { children: ReactNode }) {
         data-idle={flip ? 'false' : 'true'}
         key={view.roomId ?? 'missing'}
       >
-        {children}
+        {/* A room that has not been fetched yet suspends here rather than
+            taking the whole stage down, so the leaf keeps turning over it. */}
+        <ChunkBoundary>
+          <Suspense fallback={pending}>{children}</Suspense>
+        </ChunkBoundary>
         {flip && flip.mode === 'drag' ? (
           <div aria-hidden="true" className="pt__pageblock" />
         ) : null}
@@ -414,7 +439,11 @@ export function PageTurnStage({ children }: { children: ReactNode }) {
 
       {flip && leaf ? (
         <div aria-hidden="true" className="pt__layer pt__layer--leaf" data-leaf={dir === 1 ? 'fwd' : 'back'}>
-          <div className="pt__face">{flip.index === 0 ? leaf.content : null}</div>
+          <div className="pt__face">
+            <ChunkBoundary>
+              <Suspense fallback={pending}>{flip.index === 0 ? leaf.content : null}</Suspense>
+            </ChunkBoundary>
+          </div>
           <div className="pt__face pt__face--back" />
           <div className="pt__slices">
             {Array.from({ length: SLICES }, (_, index) => (

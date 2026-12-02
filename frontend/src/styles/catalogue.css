@@ -1,0 +1,323 @@
+/* =============================================================================
+   Catalogue rooms — the Books shelf and the Collections cabinet.
+
+   Both render a room's records as objects in a room (spines on planks,
+   drawers in a case) instead of an index list, and both fall back to the
+   room's own labelled empty state when there is nothing to show. Controls
+   only appear when there is something to control.
+   ============================================================================= */
+
+/* --- shared filter controls ---------------------------------------------- */
+
+.shelf-filters {
+  display: grid;
+  gap: clamp(0.75rem, 2vh, 1.1rem);
+  margin-bottom: 1.1rem;
+}
+
+.shelf-filters__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.shelf-filter {
+  display: grid;
+  gap: 0.4rem;
+  min-width: min(100%, 17rem);
+}
+
+.shelf-filter__label {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--room-fg-muted);
+}
+
+.shelf-filter input,
+.shelf-filter select {
+  min-height: var(--tap);
+  width: 100%;
+  padding: 0 0.8rem;
+  border: 1px solid var(--room-line);
+  border-radius: 2px;
+  background: var(--room-surface);
+  color: var(--room-fg);
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+}
+
+.shelf-filter input::placeholder {
+  color: rgba(243, 233, 215, 0.45);
+}
+
+.shelf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.shelf-chip {
+  min-height: var(--tap);
+  padding: 0 0.95rem;
+  border: 1px solid var(--room-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--room-fg-muted);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-ui),
+    border-color var(--dur-fast) var(--ease-ui),
+    background-color var(--dur-fast) var(--ease-ui);
+}
+
+.shelf-chip:hover {
+  border-color: color-mix(in srgb, var(--room-accent) 60%, transparent);
+  color: var(--room-fg);
+}
+
+.shelf-chip[aria-pressed='true'] {
+  border-color: var(--room-accent);
+  background: var(--room-accent);
+  color: var(--c-black);
+}
+
+.shelf-count {
+  margin: 0 0 1.25rem;
+}
+
+.shelf-none {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: clamp(1.5rem, 5vh, 3rem) 0;
+}
+
+/* --- the shelf ------------------------------------------------------------ */
+
+.shelf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0;
+  margin: 0;
+  padding: 1.25rem 0 0;
+  list-style: none;
+}
+
+.shelf__slot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 0.4rem;
+  border-bottom: 5px solid var(--c-wood);
+}
+
+/* brass lip along the top of each plank */
+.shelf__slot::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 5px;
+  left: 0;
+  height: 1px;
+  background: rgba(201, 164, 95, 0.45);
+}
+
+.shelf__book {
+  display: block;
+  width: clamp(2.2rem, 4vw, 2.8rem);
+  height: var(--book-h, 14rem);
+  border-radius: 2px 3px 3px 2px;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.42),
+      rgba(0, 0, 0, 0) 22%,
+      rgba(255, 255, 255, 0.07) 62%,
+      rgba(0, 0, 0, 0.34)
+    ),
+    color-mix(in srgb, var(--room-accent) 52%, var(--c-oxblood));
+  box-shadow:
+    inset 0 0.4rem 0 rgba(201, 164, 95, 0.66),
+    inset 0 -0.4rem 0 rgba(201, 164, 95, 0.66),
+    0 10px 18px -14px rgba(0, 0, 0, 0.95);
+  text-decoration: none;
+  transform-origin: bottom center;
+  transition:
+    transform var(--dur-fast) var(--ease-ui),
+    box-shadow var(--dur-fast) var(--ease-ui);
+}
+
+.shelf__book:hover,
+.shelf__book:focus-visible {
+  transform: translateY(-8px) rotate(-1.2deg);
+  box-shadow:
+    inset 0 0.4rem 0 rgba(201, 164, 95, 0.85),
+    inset 0 -0.4rem 0 rgba(201, 164, 95, 0.85),
+    0 18px 26px -18px rgba(0, 0, 0, 0.95);
+}
+
+.shelf__spine {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.6rem 0.18rem;
+  overflow: hidden;
+  color: var(--c-ivory);
+  writing-mode: vertical-rl;
+}
+
+.shelf__title {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shelf__author {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(243, 233, 215, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 560px) {
+  .shelf__book {
+    width: 2.3rem;
+  }
+
+  .shelf__author {
+    display: none;
+  }
+}
+
+/* --- the cabinet ---------------------------------------------------------- */
+
+.cabinet {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: clamp(0.75rem, 2vw, 1.3rem);
+  list-style: none;
+  border: 1px solid color-mix(in srgb, var(--room-accent) 34%, transparent);
+  background:
+    linear-gradient(180deg, rgba(243, 233, 215, 0.04), transparent 26%),
+    rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0 46px rgba(0, 0, 0, 0.5);
+}
+
+.cabinet__slot {
+  display: grid;
+}
+
+.cabinet__drawer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.3rem 1.1rem;
+  align-items: center;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--room-line);
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(243, 233, 215, 0.07), rgba(0, 0, 0, 0.3));
+  color: var(--room-fg);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-ui),
+    background-color var(--dur-fast) var(--ease-ui),
+    transform var(--dur-fast) var(--ease-ui);
+}
+
+.cabinet__drawer:hover {
+  border-color: color-mix(in srgb, var(--room-accent) 62%, transparent);
+}
+
+.cabinet__drawer[aria-expanded='true'] {
+  border-color: var(--room-accent);
+  background: color-mix(in srgb, var(--room-accent) 16%, rgba(0, 0, 0, 0.34));
+  transform: translateY(2px);
+}
+
+.cabinet__label {
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  line-height: 1.2;
+}
+
+.cabinet__meta {
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--room-fg-muted);
+}
+
+.cabinet__handle {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  width: 2.5rem;
+  height: 0.85rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e7cd8f, #9d7b3c);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.cabinet__panel {
+  padding: 1rem 1rem 1.2rem;
+  border: 1px solid var(--room-line);
+  border-top: 0;
+  background: rgba(0, 0, 0, 0.3);
+  animation: drawer-open var(--dur-base) var(--ease-ui) both;
+}
+
+.cabinet__panel[hidden] {
+  display: none;
+}
+
+.cabinet__summary {
+  max-width: 44rem;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1.02rem;
+  line-height: 1.65;
+  color: var(--room-fg);
+}
+
+.cabinet__tags {
+  margin: 0.75rem 0 0.4rem;
+}
+
+@keyframes drawer-open {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

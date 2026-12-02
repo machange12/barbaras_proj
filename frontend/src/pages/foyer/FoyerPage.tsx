@@ -5,7 +5,7 @@ import { EmptyState } from '../../components/editorial/EmptyState';
 import { FeaturedEntry } from '../../components/editorial/FeaturedEntry';
 import { Reveal } from '../../components/ui/Reveal';
 import { getFeaturedEntry, getRecentEntries, site } from '../../content';
-import { rooms } from '../../content/rooms';
+import { getRoom, pathForSlug, rooms } from '../../content/rooms';
 
 function RoomSection({
   kicker,
@@ -31,22 +31,24 @@ function RoomSection({
 /** The Foyer: the way in — the masthead, what was chosen, and every room. */
 export function FoyerPage() {
   const featured = getFeaturedEntry();
+  const foyerOrnament = getRoom('foyer')?.ornament ?? 'lamplight';
   const recent = getRecentEntries(6)
     .filter((entry) => entry.slug !== featured?.slug)
     .slice(0, 4);
   const roomLinks = rooms.filter((room) => room.id !== 'foyer');
+  const roomNames = roomLinks.map((room) => room.navLabel).join(' · ');
+  const roomCount = roomLinks.length;
 
   return (
     <div className="room" data-room="foyer">
+      <div aria-hidden="true" className="room__ambient" data-ornament={foyerOrnament} />
       <div className="room__scroll">
         <div className="room__inner">
           <header>
             <p className="kicker">{site.tagline}</p>
             <h1 className="room__title room__title--masthead mt-3">{site.masthead}</h1>
             <p className="room__lede mt-6">{site.epigraph}</p>
-            <p className="meta mt-6 text-ivory/60">
-              Essays · Notes · Creative Work · Library · Cabinet · Unfinished
-            </p>
+            <p className="meta mt-6 text-ivory/60">{roomNames}</p>
           </header>
 
           <hr className="room__rule" />
@@ -71,7 +73,7 @@ export function FoyerPage() {
                       <Link
                         className="room-recent__link"
                         data-entry-slug={entry.slug}
-                        to={`/${entry.section}/${entry.slug}`}
+                        to={pathForSlug(entry.room, entry.slug)}
                       >
                         <span className="room-recent__title">{entry.title}</span>
                         <ArrowUpRight aria-hidden="true" size={16} strokeWidth={1.4} />
@@ -88,7 +90,7 @@ export function FoyerPage() {
           <Reveal>
             <RoomSection
               kicker="The rooms"
-              title="Eight rooms of the archive."
+              title={`${roomCount} rooms of the archive.`}
               lede="Each holds a different kind of attention. Enter where the work asks you to begin."
             >
               <div className="room-index">

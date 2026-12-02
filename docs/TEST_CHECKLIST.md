@@ -1,0 +1,300 @@
+# Test Checklist
+
+Two layers keep the archive honest: an automated Vitest suite for pure logic,
+and a short manual pass for everything that needs a real browser. Stage 1's
+headless-Chromium audits (recorded in `progress.md`) are the third layer —
+they are run on demand when entrance, page-turn or reading behaviour changes.
+
+---
+
+## 1. Automated suite (`npm test`)
+
+Dev-only dependencies: `vitest` + `jsdom`. Config: `frontend/vitest.config.ts`
+(separate from `vite.config.ts`, so the production build never loads the
+runner). CI runs `npm test` between lint and build.
+
+**183 tests across 10 files.**
+
+### `src/content/validate.test.ts` — content model validation
+
+- [x] Well-formed item / concept → zero issues
+- [x] Shipped archive → zero errors
+- [x] Missing id / duplicate id → error
+- [x] Missing slug / malformed slug (`Not-Kebab`, `double--hyphen`, `under_score`,
+  `trailing-`) → error
+- [x] Missing title → error
+- [x] Unknown room / unknown type / bad status → error
+- [x] Type that does not belong in the room → error
+- [x] Every reserved Exchange sub-path rejected as a question slug
+- [x] Unparseable `date` and `updated` → error
+- [x] Duplicate slug **within one room** → error, ref `room/slug`
+- [x] Same slug reused across rooms → warning
+- [x] Non-array `categories` / `tags` → error
+- [x] **Dangling `related` ref → error**; unknown ref kind → error
+- [x] Self-referencing ref → warning; repeated ref → warning
+- [x] More than one `featured` → warning on `archive`
+- [x] Empty body / empty concept description → warning
+- [x] Several issues collected for one item, all sharing the ref
+- [x] `buildKnownIds` includes items and concepts
+- [x] `formatIssues` line format; empty input → `''`
+- [x] `reportContentIssues` warns on console when dirty, silent when clean
+- [x] Marginalia: non-array → error; note missing `anchor` / `note` → error;
+  anchor absent from `body` → error; anchor in several blocks → warning;
+  same anchor twice in one item → warning
+
+### `src/content/index.test.ts` — selectors
+
+- [x] `getItemsByRoom` sorts date-descending, never mutates the source, returns
+  a fresh array each call
+- [x] Drafts excluded from ordinary rooms; shown in the Unfinished Archive from
+  any room
+- [x] `isPublished` / `isUnfinished` (draft, or filed in `unfinished`)
+- [x] `getUnfinishedItems` = drafts + pinned work, newest first
+- [x] `getRecentEntries` honours the limit, published only; empty → `[]`
+- [x] `getFeaturedEntry` prefers the flag, never flags a draft, falls back to
+  most recent, empty → `undefined`
+- [x] `getAdjacentEntries`: previous = older, next = newer; boundaries leave one
+  side `undefined`; unknown slug → `{}`
+- [x] `getQuestions` keeps published questions only, newest first
+
+### `src/content/rooms.test.ts` — room registry, router and history logic
+
+- [x] Fifteen rooms, unique ids, contiguous indexes 0–14
+- [x] The seven protected room names appear exactly
+- [x] Every room has a canonical path, a description and slash-prefixed aliases
+- [x] Every room has a known `ornament`; the motifs are spread across the book
+  (not one default); Books renders `shelf`, Collections renders `cabinet`
+- [x] Every alias resolves to its room; **no alias collides with a canonical path**
+- [x] `normalizePath`: aliases → canonical, trailing slashes, root, unknown
+  paths untouched
+- [x] `isRoomPath`: room level vs reading view (structural; unknown rooms are
+  rejected by `roomKeyForPath`)
+- [x] `roomKeyForPath`: root → foyer, room paths (incl. via alias), reading
+  views inside content rooms, Exchange screens; `null` for unknown paths and
+  reading views outside content rooms
+- [x] `parseReadingPath` splits room/slug; `null` for wrong depth, room paths,
+  non-content rooms
+- [x] `pathForSlug` / `roomHoldsEntries`
+- [x] `aliasRoutePairs` lists every superseded path with its destination
+- [x] `adjacentRoomPath` walks book order; `null` past the ends
+- [x] `roomDistance` / `flipsFor` (cap of 3 leaves)
+- [x] `readHistoryIndex` reads `state.idx`, `null` for missing/non-number
+- [x] `directionFor`: forward/equal/null → `+1`, smaller index → `-1`
+- [x] `documentTitleFor`: foyer tagline, About special case, per-room title,
+  not-found fallback
+
+### `src/app/preload.test.ts` — neighbour chunk warming
+
+- [x] Warms the room's neighbours from a canonical path, an alias, and the
+  root (Foyer)
+- [x] A reading-view deep link resolves its room and warms that room's
+  neighbours (not the single-segment slug)
+- [x] Exchange screens warm their screen/pattern routes
+- [x] Unknown paths warm nothing; a failed prefetch is retried after a delay
+  rather than every navigation
+
+### `src/content/graph.test.ts` — relationship data
+
+- [x] `buildGraph` indexes every item and concept
+- [x] One undirected edge per relationship, no duplicates, correct edge ids
+- [x] Self-referencing `related` never draws a loop
+- [x] A dangling ref is skipped rather than throwing
+- [x] `neighbors` / `edgesFor` find both directions; isolated node → `[]`
+- [x] `conceptGroups` groups per concept, sorted by name
+- [x] `linkedItems` keeps only the item end
+- [x] `knownIds` lists every id
+- [x] `pathForNode`: item → reading view, concept → `#concept-<slug>` anchor,
+  `null` when a node has nowhere to go; `anchorForConcept`
+
+### `src/content/catalogue.test.ts` — shelf filters
+
+- [x] `authorsOf` lists distinct authors, de-duplicated, alphabetically
+- [x] `matchesBookQuery`: case-insensitive hit on title, author, year, tags,
+  summary and body; no match → false; blank query matches everything
+- [x] `filterBooks` sorts by recency, title, year and author (author, then
+  title); every sort leaves the source array unmutated
+- [x] Author chip + query combine; `isFiltered` distinguishes the default
+  state from any narrowing
+
+### `src/lib/exchangeRules.test.ts` — The Exchange rules
+
+- [x] Valid public response → no issues; correspondence needs no target
+- [x] Unknown kind, honeypot, too-fast submit, empty body, missing consent,
+  missing target, missing passage, bad email, over-long body → the right field
+- [x] No `startedAt` recorded → timing check skipped
+- [x] `sanitise` strips markup and control characters, normalises line endings,
+  collapses blank runs, clamps, returns `''` for non-strings
+- [x] Honeypot: any content triggers, whitespace does not
+- [x] `rateLimitAllows` honours the ceiling and forgets stale attempts
+- [x] `isPubliclyVisible` / `toPublicSubmission`: never correspondence, never
+  without consent, never unpublished; identity only with `nameConsent`; email
+  never in the projection
+- [x] `allowedActions` / `canModerate` for all four statuses
+- [x] `applyModeration` walks pending → approved → published → approved, and
+  rejected → approved, without mutating its input
+
+### `scripts/exchange-store.test.ts` — file-backed storage
+
+- [x] Starts empty when there is no file
+- [x] Writes the current schema envelope and reads it back
+- [x] Migrates a pre-versioning bare-array file on the next write
+- [x] Refuses a store written by a newer version
+- [x] Refuses to treat a corrupt file as empty
+- [x] Publishes only published, consented, non-correspondence records
+- [x] `replace()` rejects unknown ids
+
+### `src/lib/prefs.test.ts` — safe storage and preference persistence
+
+- [x] `getStorage` resolves `localStorage`, `null` when blocked or missing
+- [x] Blocked storage → in-memory shim still round-trips reads/writes
+- [x] Sound preference defaults to `off`; both states persisted under
+  `barbie:sound`; value survives a module reload
+- [x] Writes still round-trip through the memory shim when storage is blocked
+- [x] Text size clamped to `[0.8, 2]` on the way to storage
+
+### `src/lib/sound.test.ts` — sound preference and AudioContext lifecycle
+
+- [x] `SoundManager` defaults to disabled; honours a stored `on`
+- [x] `setEnabled` persists both states; next construction reads them back
+- [x] `persistSoundPreference` is the single write path
+- [x] **No `AudioContext` is ever constructed while disabled**
+- [x] Context constructed exactly once, on the first gesture, then reused
+- [x] Disabled again → no further constructions, effects stay silent
+- [x] All six effects play without throwing when Web Audio is available
+- [x] No Web Audio (jsdom) → silent no-op, never throws
+- [x] `AudioContext` constructor throwing → manager stays enabled, still silent
+
+---
+
+## 2. Manual browser pass (run on `npm run preview` after visual changes)
+
+Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
+
+### Entrance
+
+- [ ] Cover appears once per session; seal press → crack → two-panel open → reveal
+- [ ] **Enter without animation** always reachable (including short viewports)
+- [ ] Escape closes; focus is trapped while open, handed to `#main-content` after
+- [ ] Footer **Enter again** replays in place and re-sets `barbie:entered`
+- [ ] Reduced motion: crossfade instead of hinges; skip still works
+
+### Shell and navigation
+
+- [ ] Room chrome shows brand + current room; index overlay opens with
+  `aria-modal`, marks `aria-current`, closes on Escape and on navigation
+- [ ] Page turns: peel click, Arrow/PageUp/PageDown, pointer drag (commit and
+  cancel), browser back/forward direction, multi-leaf jump from the index
+- [ ] Each arrival updates `document.title` and the polite live region —
+  including `/exchange/questions`, `/exchange/respond/…` and a missing slug
+  (must not say "Page not found" for a real Exchange screen)
+- [ ] No horizontal overflow on any of the fifteen rooms
+
+### Reading view
+
+- [ ] Opens at its own URL as `role="dialog"`; focus moves in and is trapped
+- [ ] Escape / close restores focus to the piece; closing after prev/next lands
+  in the room at the right URL
+- [ ] Deep link works in a fresh session; unknown slug shows the reserved sheet
+- [ ] Gilt progress bar + percent readout track scroll; A−/A+ scales `--reading-scale`
+- [ ] **Connected to this piece** lists the item's neighbours, each linking to
+  its reading view or Index anchor
+- [ ] **Responses** block shows the "not connected" notice when the API is
+  down, and "Send a response for review" opens the response form
+
+### Relationship features
+
+- [ ] Intellectual Genealogy: drawing plus the concept list; anchors land at
+  `#concept-<slug>`; every link resolves
+- [ ] The Red Thread: same graph, different stroke; every row links both ways
+- [ ] Index: search filters concepts and pieces; scope chips toggle; theme
+  counts; anchors land correctly
+- [ ] Unfinished Archive: drafts only, each opening at `/unfinished/<slug>`
+- [ ] With an empty catalogue, each feature shows its labelled empty state and
+  no graph is drawn
+
+### Dressing — ornament, shelf, cabinet, marginalia
+
+- [ ] Every room renders exactly one `aria-hidden` `.room__ambient` with its
+  registered `data-ornament`, behind the content, no horizontal overflow
+- [ ] Motion on: the motif animates; OS reduced-motion **and** the in-app
+  motion toggle both stop every ambient animation
+- [ ] `/books`: search, sort and author chips narrow the shelf, the live
+  count agrees, no-match offers **Clear the filters**, spines open the
+  reading view and close back into the room
+- [ ] `/books` empty: labelled empty state, no spines
+- [ ] `/collections`: drawers open one at a time (`aria-expanded`), the
+  panel shows summary + **Open the full record**, closing works via keyboard
+- [ ] `/collections` empty: labelled empty state, no drawers
+- [ ] A piece with `marginalia`: marks are labelled buttons that expand and
+  control a real note; the note sits in the margin on wide viewports and
+  inline below 1100 px; reduced motion does not affect it
+
+### The Exchange
+
+- [ ] **API down:** every form is disabled with the explicit "not connected"
+  notice; the Counterargument Archive shows the warning, not an empty list;
+  the moderation console refuses to show a fake empty queue
+- [ ] **API up:** submit → `pending`; nothing appears publicly
+- [ ] Consent unchecked → client-side error, no request sent
+- [ ] After approve + publish, the response appears under the piece, without a
+  name unless `nameConsent` was given
+- [ ] Correspondence never appears in any public list
+- [ ] Admin: bad password rejected, queue lists status counts, each status
+  offers only its legal moves, publish is refused without consent
+- [ ] Honeypot field is not reachable by keyboard and not announced
+
+### Preferences
+
+- [ ] Sound starts OFF; toggling persists across reload; effects audible only
+  after enabling (user gesture)
+- [ ] Motion toggle writes `html[data-motion]`; OS reduced-motion still respected
+  when the in-app setting is `system`
+- [ ] Every footer/chrome control meets 44 px
+
+### Content
+
+- [ ] Each empty room shows its labelled empty state; no piece counts printed
+- [ ] With fixtures in place: featured card, recent list, date-descending order,
+  computed reading time, Markdown rendering, prev/next adjacency
+- [ ] `npm run lint`, `npm test`, `npm run build` all green on the final tree
+
+---
+
+## 3. The Exchange end-to-end (needs the API running)
+
+Start both, then run through the flow:
+
+```bash
+cd frontend
+EXCHANGE_ADMIN_PASSWORD=… npm run exchange   # terminal 1
+npm run preview                              # terminal 2
+```
+
+- [ ] `GET /api/exchange/health` → `{"ok":true,…}`
+- [ ] Submit without consent → `422`
+- [ ] Submit with a filled honeypot → `422`
+- [ ] Valid submit → `201 {"status":"pending"}`
+- [ ] `GET /api/exchange/published` → `{"items":[]}` before moderation
+- [ ] `POST /admin/login` with a wrong password → `401`
+- [ ] Approve → `approved`; publish → `published`
+- [ ] `GET /api/exchange/published?target=…` now returns it, with `displayName`
+  only when `nameConsent` was true, and never an email
+- [ ] Unpublish → `approved`, and it disappears from `published`
+- [ ] Publish correspondence → `400 "Correspondence is never published."`
+- [ ] Sixth submission inside the window → `429`
+- [ ] Restart without `EXCHANGE_ADMIN_PASSWORD` → login and queue answer `503`
+- [ ] Stop the API → the SPA's forms switch to the "not connected" state
+
+---
+
+## 4. Not covered by automation (by design)
+
+- Visual/animation timing (entrance frames, page-turn shading) — headless
+  Chromium audits, recorded in `progress.md`.
+- Web Audio *output* — only the graph lifecycle is asserted; listening is
+  manual (see `docs/AUDIO_CREDITS.md`).
+- Real screen-reader announcements — spot-check with a live SR when chrome
+  copy changes.
+- The Exchange API server itself — exercised by the curl flow in §3 rather
+  than by a test runner, because it is a zero-dependency process with no test
+  harness of its own. Its *rules* are unit-tested via `exchangeRules.test.ts`.

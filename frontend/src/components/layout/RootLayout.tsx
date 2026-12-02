@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useLocation, useOutlet } from 'react-router-dom';
-import { getRoomBySegment, normalizePath } from '../../content/rooms';
+import { preloadPath } from '../../app/preload';
+import { getRoom, roomKeyForPath } from '../../content/rooms';
 import { useReducedMotionPref } from '../../lib/prefs';
 import { useRouteAnnouncement, useRouteDocumentTitle } from '../../app/useRouteDocumentTitle';
 import { PageTurnStage } from '../pageturn/PageTurnStage';
@@ -22,13 +23,36 @@ export function RootLayout() {
   useRouteDocumentTitle();
   const announcement = useRouteAnnouncement();
 
-  const room = getRoomBySegment(normalizePath(location.pathname));
+  /* The room a path belongs to — including a reading view inside it, and the
+     Exchange's own screens. `getRoomBySegment` alone goes blind one level
+     below the room. */
+  const room = getRoom(roomKeyForPath(location.pathname) ?? undefined);
 
   useEffect(() => {
     if (!location.hash) return;
     const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
     target?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   }, [location.pathname, location.hash, reduced]);
+
+  /* Warm the room a link points at the moment it is hovered or focused, so
+     following it never waits on a chunk. One listener for every link in the
+     shell rather than a handler on each of them. */
+  useEffect(() => {
+    const warm = (event: Event) => {
+      const from = event.target instanceof Element ? event.target : null;
+      const anchor = from?.closest('a[href]') as HTMLAnchorElement | null;
+      if (!anchor || (anchor.target && anchor.target !== '_self')) return;
+      const href = anchor.getAttribute('href') ?? '';
+      if (!href.startsWith('/') || href.startsWith('//')) return;
+      preloadPath(href);
+    };
+    document.addEventListener('pointerover', warm, true);
+    document.addEventListener('focusin', warm, true);
+    return () => {
+      document.removeEventListener('pointerover', warm, true);
+      document.removeEventListener('focusin', warm, true);
+    };
+  }, []);
 
   const shellStyle = {
     '--room-accent': room?.accent ?? '#c9a45f',

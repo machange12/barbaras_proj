@@ -1,0 +1,146 @@
+# Bundle report
+
+Before/after for the per-room code split. Everything here comes from
+`npm run build` in `frontend/` (Vite prints raw and gzip sizes for each chunk),
+cross-checked against a headless-Chromium pass that records which files a real
+session actually fetches.
+
+Sizes are Vite's own: `kB` = 1000 bytes, gzip per file.
+
+---
+
+## Before — one bundle
+
+Stage 2 shipped the whole application as a single JS chunk.
+
+| Asset | Raw | Gzip |
+| --- | ---: | ---: |
+| `index-*.js` (everything) | 670.26 kB | 206.98 kB |
+| `index-*.css` (everything) | 98.25 kB | 18.03 kB |
+| **First paint** | **768.51 kB** | **225.01 kB** |
+
+Every room, the reading view with its Markdown pipeline, framer-motion, the
+moderation console and the relationship graph were in that one file. Nothing
+else was ever fetched.
+
+## After — per-room chunks
+
+30 assets: 29 JS chunks + 1 CSS file.
+
+| Asset | Raw | Gzip |
+| --- | ---: | ---: |
+| `index-*.js` — entry: shell, entrance, page-turn engine, registry, chrome, catalogue | 328.10 kB | 103.20 kB |
+| `index-*.css` | 99.57 kB | 18.25 kB |
+| **First paint** | **427.67 kB** | **121.45 kB** |
+| `Reveal-*.js` — framer-motion (first room frame) | 121.22 kB | 39.32 kB |
+| `ReadingView-*.js` — reading sheet + `react-markdown` + `remark-gfm` + graph data | 171.73 kB | 51.68 kB |
+| `SubmissionForm-*.js`, `AdminExchangePage-*.js` — The Exchange tools | 13.33 kB | 4.57 kB |
+| Remaining 25 room/screen/graph chunks | 66.30 kB | 25.40 kB |
+| **Foyer fully rendered (first paint + its own chunks)** | **562.45 kB** | **166.30 kB** |
+
+| Measure | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| First paint (JS + CSS) | 768.51 kB / 225.01 kB gz | 427.67 kB / 121.45 kB gz | **−26.8% / −26.1%** |
+| Entry JS alone | 670.26 kB / 206.98 kB gz | 328.10 kB / 103.20 kB gz | **−51.0% / −50.1%** |
+| Whole site, JS only | 670.26 kB / 206.98 kB gz | 681.99 kB / 217.04 kB gz | +11.73 kB / +10.06 kB |
+
+The site as a whole costs about 11 kB more raw and 10 kB more gzip: splitting
+small modules into their own files compresses less well individually. That is
+the price of never paying for a room the reader does not open.
+
+## What moved out of the entry
+
+| Chunk | Contents | Loaded when |
+| --- | --- | --- |
+| `RoomPage` | catalogue rooms (Essays, Notes, Books, Collections, Creative Writing, the three protected list rooms) | first room opened |
+| `FoyerPage`, `AboutPage`, `ConceptIndexPage`, `GenealogyPage`, `RedThreadPage`, `UnfinishedArchivePage` | one chunk per room | that room is opened |
+| `ExchangeRoute` + one chunk per Exchange screen | the Exchange frame, Question Room, Counterargument Archive, Correspondence, respond form | The Exchange is opened |
+| `ReadingView` | reading sheet, Markdown pipeline, relationship data for the connections block | a piece is opened (deep link counts) |
+| `Reveal` | framer-motion (since replaced — see the update below) | any room frame (all of them use it) |
+| `GraphSvg` | the SVG drawing | only when a graph actually has something to draw |
+| `AdminExchangePage` | moderation console | `/admin/exchange` |
+
+The entry keeps what the shell needs at every moment: `react`, `react-dom`,
+`react-router`, the room registry, the entrance, the page-turn engine, the
+chrome, and the catalogue (the title/description hook resolves piece titles
+synchronously, so the catalogue cannot be deferred without delaying
+`document.title`).
+
+## Preloading (why the split does not feel like waiting)
+
+Code splitting only helps if the next page is already there. `src/app/preload.ts`
+warms chunks from three places, all silent and best-effort:
+
+1. **On arrival** — the two neighbouring rooms are fetched 300 ms after any
+   room settles, so the common page turn never waits.
+2. **On intent** — one capture-phase `pointerover` / `focusin` listener in the
+   shell warms whatever room a hovered or focused link points at.
+3. **On commitment** — a page turn (peel, keyboard, drag) warms its target
+   before navigating.
+
+If a chunk still has not arrived, the under-layer shows a blank "Setting the
+page…" sheet and the turn continues over it. If a chunk fails outright, a
+`ChunkBoundary` reports *"This page did not load."* with a reload — React caches
+failed chunks and will not retry them, and the shell around the failure stays
+up instead of the page going blank.
+
+## Update — framer-motion removed (2026-12-02)
+
+Audit Q6/R4 said to keep framer-motion until there were numbers, then decide.
+`Reveal` was the last thing using it, so it is now a plain `<div>` with a CSS
+transition (`opacity` / `translateY`, 0.6 s ease-out) toggled by one
+IntersectionObserver; `framer-motion` is gone from `package.json` and the lock
+file. The only remaining imports live in `frontend/legacy/`, which is outside
+`tsconfig`'s `include` and never bundled.
+
+| Measure | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| `Reveal-*.js` chunk | 121.22 kB / 39.32 kB gz | **0.67 kB / 0.42 kB gz** | **−99.4% / −98.9%** |
+| First-room JS (entry + Reveal) | 450.18 kB / 142.72 kB gz | **332.93 kB / 104.67 kB gz** | **−26.0% / −26.7%** |
+| Whole site, JS only | 681.99 kB / 217.04 kB gz | **572.35 kB / 184.10 kB gz** | −109.64 kB / −32.94 kB gz |
+| First paint (entry JS + CSS) | 427.67 kB / 121.45 kB gz | 445.58 kB / 124.89 kB gz | +17.91 kB / +3.44 kB gz |
+
+Notes on that table:
+
+- The before column for the split-time rows is the Stage 2 follow-up build; the
+  first-room JS before/after compares the Stage 3 log's entry (328.96 kB /
+  103.40 kB gz) plus the framer-motion chunk against today's build.
+- First paint *grew* because Stage 3 added `ambient.css` and `catalogue.css`
+  (+13.75 kB raw CSS) — unrelated to this change. Entry JS is 332.26 kB /
+  104.25 kB gz today; its sourcemap was audited and holds 59 expected modules
+  (react, react-router, chrome, entrance, page-turn, catalogue) with no
+  animation library, markdown or Exchange code.
+- The current build has 31 JS chunks totalling 572.35 kB / 184.10 kB gz plus
+  one 113.32 kB / 20.64 kB gz stylesheet.
+
+Verified in headless Chromium against `vite preview` (17/17, zero console or
+page errors): in-view reveals fade in, below-fold reveals wait for scroll,
+OS-level reduced motion renders no `.reveal` wrappers at all, the in-app
+`html[data-motion='reduced']` CSS rule forces a hidden reveal visible then
+restores it, `RoomScaffold` rooms reveal their content, the entrance and its
+skip path are unaffected, the `Reveal` chunk is 0.68 kB, and no framer-motion
+asset is ever requested.
+
+## Open items
+
+- **The content catalogue rides in the entry** for synchronous titles. When the
+  archive grows, generate a title index (id/slug/title/summary) at build time
+  and let the full catalogue become a shared async chunk.
+- CSS is still one 113.32 kB file (99.57 kB at the split, +13.75 kB for
+  Stage 3's ambient and catalogue sheets). Per-room CSS would only matter if
+  the archive's styles keep growing; today the split is not worth the
+  request.
+
+## Reproducing
+
+```bash
+cd frontend
+npm run build          # prints every chunk with raw + gzip size
+npm run lint && npm test
+npm run preview        # then open http://127.0.0.1:4173
+```
+
+Behavioural checks (entry payload, hover prefetch, lazy graph, pending sheet,
+failed-chunk boundary, turns, aliases, 404, reading views, mobile overflow)
+were run against `npm run preview` in headless Chromium: **52/52 pass, zero
+console or page errors.**

@@ -1,0 +1,435 @@
+/* =============================================================================
+   Feature rooms — Intellectual Genealogy, The Red Thread, the Index and the
+   Unfinished Archive, plus the shared relationship drawing they all read from.
+   ============================================================================= */
+
+/* --- shared frame ---------------------------------------------------------- */
+
+.feature {
+  display: grid;
+  gap: clamp(1.25rem, 3.5vh, 2.5rem);
+  width: 100%;
+  max-width: var(--measure-wide);
+  margin: 0 auto;
+}
+
+/* --- the relationship drawing --------------------------------------------- */
+
+.graph-frame {
+  width: 100%;
+  padding: clamp(0.75rem, 2vw, 1.5rem) 0;
+  border-top: 1px solid var(--room-line);
+  border-bottom: 1px solid var(--room-line);
+  overflow-x: auto;
+}
+
+/* the drawing's own chunk is still on its way */
+.graph-frame__pending {
+  margin: clamp(2rem, 7vw, 4.5rem) 0;
+  text-align: center;
+  color: var(--room-fg-muted);
+}
+
+.graph {
+  display: block;
+  width: 100%;
+  min-width: 44rem;
+  height: auto;
+  color: var(--room-fg-muted);
+}
+
+.graph__edges path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--room-accent) 35%, transparent);
+  stroke-width: 1;
+  transition: stroke var(--dur-base) var(--ease-ui);
+}
+
+.graph--thread .graph__edges path {
+  stroke: color-mix(in srgb, var(--c-crimson) 45%, transparent);
+}
+
+.graph__edges path.is-active {
+  stroke: color-mix(in srgb, var(--room-accent) 90%, var(--room-fg));
+  stroke-width: 1.6;
+}
+
+.graph__node rect {
+  fill: color-mix(in srgb, var(--room-accent) 8%, var(--room-bg));
+  stroke: color-mix(in srgb, var(--room-accent) 45%, var(--room-line));
+  stroke-width: 1;
+  transition:
+    fill var(--dur-base) var(--ease-ui),
+    stroke var(--dur-base) var(--ease-ui);
+}
+
+.graph__node--concept rect {
+  rx: 16px;
+}
+
+.graph__node--item rect {
+  fill: color-mix(in srgb, var(--room-fg) 6%, var(--room-bg));
+  stroke: color-mix(in srgb, var(--room-fg) 25%, transparent);
+}
+
+.graph__node text {
+  fill: var(--room-fg);
+  font-family: var(--font-body);
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+
+.graph__node.is-linked rect {
+  fill: color-mix(in srgb, var(--room-accent) 26%, var(--room-bg));
+  stroke: var(--room-accent);
+}
+
+.graph__node.is-linked text {
+  fill: var(--room-fg);
+  font-weight: 600;
+}
+
+/* --- concept groups (Genealogy + Index) ----------------------------------- */
+
+.concept-groups {
+  display: grid;
+  gap: clamp(1.25rem, 3vh, 2rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.concept-group {
+  padding: clamp(0.9rem, 2.4vh, 1.4rem) 0;
+  border-top: 1px solid var(--room-line);
+  scroll-margin-top: calc(var(--shell-header) + 1rem);
+}
+
+.concept-group:last-child {
+  border-bottom: 1px solid var(--room-line);
+}
+
+.concept-group__title {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 2.4vw, 1.4rem);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--room-fg);
+}
+
+.concept-group__note {
+  margin: 0 0 0.75rem;
+  max-width: var(--measure);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--room-fg-muted);
+}
+
+.concept-group__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.concept-group__links a {
+  font-family: var(--font-body);
+  font-size: 0.98rem;
+  color: var(--room-fg);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--room-accent) 55%, transparent);
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color var(--dur-fast) var(--ease-ui);
+}
+
+.concept-group__links a:hover {
+  text-decoration-color: var(--room-accent);
+}
+
+/* --- the Index ------------------------------------------------------------- */
+
+.index-controls {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.index-controls__label {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--room-faint);
+}
+
+.index-controls__input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--room-line);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--room-fg) 5%, transparent);
+  color: var(--room-fg);
+  font-family: var(--font-body);
+  font-size: 1rem;
+}
+
+.index-controls__input::placeholder {
+  color: color-mix(in srgb, var(--room-fg) 40%, transparent);
+}
+
+.index-controls__input:focus-visible {
+  outline: 2px solid var(--room-accent);
+  outline-offset: 2px;
+}
+
+.index-controls__scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.index-themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.index-themes__name {
+  font-family: var(--font-body);
+}
+
+.index-themes__count {
+  margin-left: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--room-faint);
+}
+
+.index-list {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.index-section {
+  padding-top: 1rem;
+  border-top: 1px solid var(--room-line);
+}
+
+.index-list__title {
+  margin: 0 0 0.3rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.index-list__note {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--room-fg-muted);
+}
+
+/* --- the Unfinished Archive ------------------------------------------------ */
+
+.unfinished-grid {
+  display: grid;
+  gap: clamp(0.9rem, 2.4vh, 1.5rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unfinished-card {
+  position: relative;
+  display: grid;
+  gap: 0.4rem;
+  padding: clamp(0.9rem, 2.4vh, 1.4rem) clamp(0.9rem, 2vw, 1.5rem);
+  border: 1px dashed color-mix(in srgb, var(--c-crimson) 45%, var(--room-line));
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--c-crimson) 5%, transparent);
+  transition:
+    border-color var(--dur-fast) var(--ease-ui),
+    background-color var(--dur-fast) var(--ease-ui);
+}
+
+.unfinished-card:hover,
+.unfinished-card:focus-within {
+  border-color: color-mix(in srgb, var(--c-crimson) 80%, var(--room-line));
+  background: color-mix(in srgb, var(--c-crimson) 9%, transparent);
+}
+
+.unfinished-card__meta {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--room-faint);
+}
+
+.unfinished-card__status {
+  color: color-mix(in srgb, var(--c-crimson) 85%, var(--room-fg));
+}
+
+.unfinished-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.unfinished-card__title a {
+  color: var(--room-fg);
+  text-decoration: none;
+}
+
+.unfinished-card__title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.unfinished-card__summary {
+  margin: 0;
+  max-width: var(--measure);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--room-fg-muted);
+}
+
+.unfinished-card__mark {
+  position: absolute;
+  top: clamp(0.9rem, 2.4vh, 1.4rem);
+  right: clamp(0.9rem, 2vw, 1.5rem);
+  color: color-mix(in srgb, var(--c-crimson) 70%, var(--room-fg));
+}
+
+/* --- chips (Index scope toggles) ------------------------------------------ */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0.25rem 0.8rem;
+  border: 1px solid var(--room-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--room-fg-muted);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-ui),
+    border-color var(--dur-fast) var(--ease-ui),
+    background-color var(--dur-fast) var(--ease-ui);
+}
+
+.chip:hover {
+  color: var(--room-fg);
+  border-color: color-mix(in srgb, var(--room-accent) 60%, var(--room-line));
+}
+
+.chip[aria-pressed='true'] {
+  color: var(--c-black);
+  background: var(--room-accent);
+  border-color: var(--room-accent);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--room-accent);
+  outline-offset: 2px;
+}
+
+/* --- The Red Thread -------------------------------------------------------- */
+
+.thread-list {
+  display: grid;
+  gap: clamp(1rem, 2.6vh, 1.75rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-row {
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--c-crimson) 35%, var(--room-line));
+}
+
+.thread-row__title {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.thread-row__title a {
+  color: var(--room-fg);
+  text-decoration: none;
+}
+
+.thread-row__title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.thread-row__note {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--room-faint);
+}
+
+.thread-row__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-row__links li {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: baseline;
+}
+
+.thread-row__kind {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--c-crimson) 75%, var(--room-fg));
+}
+
+.thread-row__links a {
+  color: var(--room-fg);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--c-crimson) 55%, transparent);
+  text-underline-offset: 0.22em;
+}
+
+.thread-row__links a:hover {
+  text-decoration-color: var(--c-crimson);
+}

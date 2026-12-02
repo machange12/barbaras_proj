@@ -1,21 +1,25 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getSection } from '../../content/sections';
-import type { WritingEntry } from '../../content/types';
+import { getRoom, pathForSlug } from '../../content/rooms';
+import type { ArchiveItem } from '../../content/types';
 import { formatDate, getReadingTime } from '../../lib/format';
 
-export function FeaturedEntry({ entry }: { entry: WritingEntry }) {
-  const section = getSection(entry.section);
+export function FeaturedEntry({ entry }: { entry: ArchiveItem }) {
+  const room = getRoom(entry.room);
   const readingTime = getReadingTime(entry);
 
-  if (!section) {
+  if (!room) {
     return null;
   }
 
   return (
-    <Link className="group block" data-entry-slug={entry.slug} to={`/${entry.section}/${entry.slug}`}>
+    <Link
+      className="group block"
+      data-entry-slug={entry.slug}
+      to={pathForSlug(entry.room, entry.slug)}
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.62rem] uppercase tracking-[0.22em] text-muted">
-        <span>{section.title}</span>
+        <span>{room.title}</span>
         <time dateTime={entry.date}>{formatDate(entry.date)}</time>
         {readingTime ? <span>{readingTime}</span> : null}
       </div>

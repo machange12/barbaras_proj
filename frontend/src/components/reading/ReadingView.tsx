@@ -3,10 +3,23 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { EmptyState } from '../editorial/EmptyState';
 import { Markdown } from '../editorial/Markdown';
-import { getAdjacentEntries, getEntry } from '../../content';
-import { getRoom, normalizePath, parseReadingPath, readHistoryIndex } from '../../content/rooms';
+import { allConcepts, allItems, getAdjacentEntries, getItem } from '../../content';
+import { buildGraph, neighbors } from '../../content/graph';
+import { pathForNode } from '../../content/links';
+import {
+  getRoom,
+  normalizePath,
+  parseReadingPath,
+  pathForSlug,
+  readHistoryIndex,
+} from '../../content/rooms';
+import { PublishedResponses } from '../../pages/exchange/PublishedResponses';
 import { formatDate, getReadingTime } from '../../lib/format';
 import { setTextSize, usePrefs } from '../../lib/prefs';
+
+/* The catalogue never changes at runtime, so the relationship graph is built
+   once and shared by the connections block here and by the feature rooms. */
+const archiveGraph = buildGraph(allItems, allConcepts);
 
 const CLOSE_MS = 340;
 const TEXT_MIN = 0.8;
@@ -42,9 +55,9 @@ export function ReadingView() {
 
   const parsed = parseReadingPath(normalizePath(location.pathname));
   const room = parsed ? getRoom(parsed.roomId) : undefined;
-  const section = parsed?.section;
+  const roomId = parsed?.roomId;
   const slug = parsed?.slug ?? paramSlug;
-  const entry = section ? getEntry(section, slug) : undefined;
+  const entry = roomId ? getItem(roomId, slug) : undefined;
 
   const [origin] = useState(() => findOrigin(slug));
   const [closing, setClosing] = useState(false);
@@ -146,8 +159,9 @@ export function ReadingView() {
   } as CSSProperties;
 
   const title = entry?.title ?? 'Not in the archive';
-  const adjacent = section && entry ? getAdjacentEntries(section, entry.slug) : {};
+  const adjacent = roomId && entry ? getAdjacentEntries(roomId, entry.slug) : {};
   const readingTime = entry ? getReadingTime(entry) : undefined;
+  const connections = entry ? neighbors(archiveGraph, entry.id) : [];
 
   return createPortal(
     <div
@@ -212,7 +226,7 @@ export function ReadingView() {
               <div className="reading__body">
                 {entry.body.trim() ? (
                   <div className="prose-barbie">
-                    <Markdown>{entry.body}</Markdown>
+                    <Markdown marginalia={entry.marginalia}>{entry.body}</Markdown>
                   </div>
                 ) : (
                   <div className="reading__empty">
@@ -224,6 +238,51 @@ export function ReadingView() {
                   </div>
                 )}
               </div>
+
+              {connections.length > 0 ? (
+                <section aria-labelledby="reading-connections" className="reading__section">
+                  <h2 className="reading__section-title" id="reading-connections">
+                    Connected to this piece
+                  </h2>
+                  <ul className="reading__connections">
+                    {connections.map((node) => {
+                      const to = pathForNode(node);
+                      return (
+                        <li key={node.id}>
+                          {to ? (
+                            <Link className="reading__link" onClick={close} to={to}>
+                              {node.label}
+                            </Link>
+                          ) : (
+                            <span>{node.label}</span>
+                          )}
+                          <span className="reading__connection-kind">
+                            {node.kind === 'concept' ? 'concept' : 'piece'}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ) : null}
+
+              <section aria-labelledby="reading-responses" className="reading__section">
+                <h2 className="reading__section-title" id="reading-responses">
+                  Responses
+                </h2>
+                <PublishedResponses targetId={entry.id} />
+                <p className="reading__respond">
+                  <Link
+                    className="reading__link"
+                    to={`/exchange/respond/${entry.room}/${entry.slug}`}
+                  >
+                    Send a response for review
+                  </Link>
+                  <span className="reading__connection-kind">
+                    held for approval before it appears
+                  </span>
+                </p>
+              </section>
 
               <footer className="reading__footer">
                 <Link className="reading__link" onClick={close} to={roomPath}>
@@ -239,7 +298,7 @@ export function ReadingView() {
                   {adjacent.previous ? (
                     <Link
                       className="reading__link"
-                      to={`/${section}/${adjacent.previous.slug}`}
+                      to={pathForSlug(roomId!, adjacent.previous.slug)}
                     >
                       ← {adjacent.previous.title}
                     </Link>
@@ -249,7 +308,7 @@ export function ReadingView() {
                   {adjacent.next ? (
                     <Link
                       className="reading__link"
-                      to={`/${section}/${adjacent.next.slug}`}
+                      to={pathForSlug(roomId!, adjacent.next.slug)}
                     >
                       {adjacent.next.title} →
                     </Link>

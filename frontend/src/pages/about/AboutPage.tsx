@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Reveal } from '../../components/ui/Reveal';
 import { site } from '../../content';
-import { rooms } from '../../content/rooms';
+import { getRoom, rooms } from '../../content/rooms';
 
 /** The About room — the archive's own account of itself, kept verbatim. */
 export function AboutPage() {
@@ -10,6 +10,11 @@ export function AboutPage() {
 
   return (
     <div className="room" data-room="about">
+      <div
+        aria-hidden="true"
+        className="room__ambient"
+        data-ornament={getRoom('about')?.ornament ?? 'lamplight'}
+      />
       <div className="room__scroll">
         <div className="room__inner">
           <nav aria-label="Breadcrumb" className="meta text-ivory/55">

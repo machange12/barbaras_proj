@@ -1,4 +1,4 @@
-import type { WritingEntry } from '../content/types';
+import type { ArchiveItem } from '../content/types';
 
 export function formatDate(value: string): string {
   const date = new Date(value);
@@ -20,7 +20,7 @@ export function countWords(body: string): number {
     .filter((word) => /[A-Za-z0-9]/.test(word)).length;
 }
 
-export function getReadingTime(entry: WritingEntry): string | undefined {
+export function getReadingTime(entry: ArchiveItem): string | undefined {
   if (entry.readingTime) {
     return entry.readingTime;
   }

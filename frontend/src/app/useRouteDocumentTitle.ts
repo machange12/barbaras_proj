@@ -1,11 +1,13 @@
 import { useLocation } from 'react-router-dom';
-import { getEntry } from '../content';
+import { getItem } from '../content';
 import { site } from '../content/site';
 import {
   documentTitleFor,
-  getRoomBySegment,
+  getRoom,
+  isExchangeScreenPath,
   normalizePath,
   parseReadingPath,
+  roomKeyForPath,
 } from '../content/rooms';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 
@@ -18,20 +20,23 @@ export function useRouteDocumentTitle(): void {
   const location = useLocation();
   const canonical = normalizePath(location.pathname);
   const reading = parseReadingPath(canonical);
+  const item = reading ? getItem(reading.roomId, reading.slug) : undefined;
+  const room = getRoom(roomKeyForPath(location.pathname) ?? undefined);
 
-  let title = `Page not found — ${site.masthead}`;
+  let title: string;
   let description: string | undefined = site.description;
 
-  if (reading) {
-    const entry = getEntry(reading.section, reading.slug);
-    if (entry) {
-      title = `${entry.title} — ${site.masthead}`;
-      description = entry.summary ?? site.description;
-    }
-  } else {
-    const room = getRoomBySegment(canonical);
+  if (item) {
+    title = `${item.title} — ${site.masthead}`;
+    description = item.summary ?? site.description;
+  } else if (reading && !isExchangeScreenPath(location.pathname)) {
+    /* A reading-view-shaped path with nothing behind it: a genuine miss. */
+    title = `Page not found — ${site.masthead}`;
+  } else if (room) {
     title = documentTitleFor(room, site.masthead);
-    description = room && room.id !== 'foyer' ? room.description : site.description;
+    description = room.id === 'foyer' ? site.description : room.description;
+  } else {
+    title = `Page not found — ${site.masthead}`;
   }
 
   useDocumentTitle(title, description);
@@ -44,10 +49,13 @@ export function useRouteAnnouncement(): string {
   const reading = parseReadingPath(canonical);
 
   if (reading) {
-    const entry = getEntry(reading.section, reading.slug);
-    return entry ? `Reading ${entry.title}.` : 'That piece is not in the archive.';
+    const entry = getItem(reading.roomId, reading.slug);
+    if (entry) return `Reading ${entry.title}.`;
+    if (!isExchangeScreenPath(location.pathname)) {
+      return 'That piece is not in the archive.';
+    }
   }
 
-  const room = getRoomBySegment(canonical);
+  const room = getRoom(roomKeyForPath(location.pathname) ?? undefined);
   return room ? `Now in ${room.title}. ${room.description}` : 'Page not found.';
 }

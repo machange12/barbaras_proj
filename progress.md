@@ -2,7 +2,7 @@
 
 ## Project Transformation: The Reading Salon -> BARBIE
 
-**Status:** Stage 1 (redesign foundations) implemented and verified end to end. Awaiting real content and Stage 2+.
+**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Awaiting real content from the author.
 
 ---
 
@@ -202,27 +202,310 @@
 - [x] Temporary fixtures removed (`content/entries/essays.ts` restored to an
   empty array); `npm run lint` and `npm run build` pass on the final tree.
 
+### Tests — vitest unit suite (2026-12-01)
+
+- [x] **Runner** — `vitest` + `jsdom` added as devDependencies only (audit Q4);
+  `vitest.config.ts` kept separate from `vite.config.ts` so the production
+  build never loads the runner; `npm test` / `npm run test:watch` scripts;
+  `tsconfig.node.json` includes the config.
+- [x] **Content validation** — `src/content/validate.test.ts` (19 assertions
+  across 12 cases): every structural invariant (slug shape/uniqueness, title,
+  known section, parseable date, featured/empty-body warnings), issue
+  formatting, and the dev-time console report (warns when dirty, silent when
+  clean). `validate.ts` itself was already wired: dev-only
+  `reportContentIssues(allEntries)` at load from `content/index.ts`, stripped
+  from the production bundle.
+- [x] **Selectors** — `src/content/index.test.ts`: date-descending order
+  without mutating the source, recent limit, featured flag beating recency
+  with most-recent fallback, prev/next adjacency semantics and boundaries.
+  Selectors gained an optional `source` parameter so tests run them against
+  fixtures; app call sites unchanged.
+- [x] **Router/history logic** — `src/content/rooms.test.ts` (24 cases):
+  registry invariants (8 rooms, unique ids, contiguous indexes), canonical
+  legacy slugs + aliases, `normalizePath`, `isRoomPath`, `roomKeyForPath`,
+  `parseReadingPath`, `adjacentRoomPath`, `roomDistance`/`flipsFor`,
+  `readHistoryIndex`/`directionFor`, `documentTitleFor`.
+- [x] **Preference persistence** — `src/lib/prefs.test.ts`: safe-storage
+  resolution (works / blocked / missing `localStorage` with in-memory shim
+  round-trip), sound preference default-off + both states persisted under
+  `barbie:sound` + surviving a module reload, text-size clamping to [0.8, 2].
+- [x] **Sound** — `src/lib/sound.test.ts`: `SoundManager` honours the stored
+  preference, `setEnabled`/`persistSoundPreference` as the write path, **no
+  `AudioContext` constructed while disabled**, exactly one construction on the
+  first gesture then reuse, all six effects play without throwing, silent
+  no-op without Web Audio, constructor-throw degrades gracefully.
+- [x] **Checklist** — `docs/TEST_CHECKLIST.md`: automated coverage map, the
+  manual browser pass (entrance, shell, reading view, preferences, content),
+  and what is deliberately left to the headless-Chromium audits.
+- [x] **CI** — workflow now runs `npm test` between lint and build; README
+  documents `npm test`.
+- [x] `npm test` **70/70 pass**, `npm run lint` and `npm run build` green on
+  the final tree (bundle 629.37 kB / 195.92 kB gzip JS, 75.69 kB / 14.91 kB
+  gzip CSS — test-only dependencies do not ship).
+
+### Stage 2 — Protected rooms, content model, relationships, The Exchange (2026-12-01)
+
+- [x] **Room registry rewritten to fifteen rooms** (`src/content/rooms.ts`):
+  the seven protected names are exact (The Foyer, The Study of Self, The
+  Discipline of the Body, The Private Study, Intellectual Genealogy, The Red
+  Thread, Unfinished Archive) plus Essays, Notes, Books, Collections, Creative
+  Writing, Index, The Exchange and About. Every superseded path is an alias
+  with a redirect, including its reading views (`aliasRoutePairs`). Helpers
+  gained `pathForSlug`, `pathForRoom`, `roomHoldsEntries`, `isExchangeScreenPath`
+  and `RESERVED_EXCHANGE_SLUGS`.
+- [x] **One content model** (`src/content/types.ts`): `ArchiveItem` covers
+  essays, notes, books, collections, creative work, drafts, questions and
+  reader responses; `Concept` is the relationship join point; `RelatedRef`
+  points at either. Catalogue files under `content/entries/` all export
+  `readonly ArchiveItem[]`; `content/index.ts` aggregates them and exposes
+  `getItemsByRoom`, `getUnfinishedItems`, `getItem`, `getItemById`,
+  `getQuestions`, `getConcepts`, `isPublished`, `isUnfinished`.
+- [x] **Visibility rule**: ordinary rooms show published work only; the
+  Unfinished Archive shows drafts and anything filed in `unfinished`, and a
+  draft is only reachable at `/unfinished/<slug>`.
+- [x] **Validation** (`content/validate.ts`) now checks ids, slugs (per room),
+  titles, rooms, types, statuses, dates, arrays, reserved Exchange sub-paths,
+  featured counts, and — the important one — that **every `related[]` and
+  `connections` ref resolves to something that exists**. Dangling links are
+  errors because four surfaces render from the same data.
+- [x] **Relationship graph** (`content/graph.ts`, `content/links.ts`): one
+  undirected graph built only from `item.related[]` and `concept.connections`;
+  shared by Intellectual Genealogy, The Red Thread, the Index, Collections and
+  the reading view's connections block. `components/features/GraphSvg.tsx`
+  draws it with a deterministic two-column layout and a `genealogy` / `thread`
+  variant; every connection is also listed as real text.
+- [x] **Feature rooms**: `pages/genealogy/GenealogyPage.tsx`,
+  `pages/redthread/RedThreadPage.tsx`, `pages/index/ConceptIndexPage.tsx`
+  (search + scope chips + theme counts), `pages/unfinished/UnfinishedArchivePage.tsx`.
+  Shared frame `pages/room/RoomScaffold.tsx` (`RoomScaffold` + `FeatureRoom`).
+- [x] **The Exchange** — reader submissions with real storage:
+  - `src/lib/exchangeRules.ts` — one module used on both sides of the wire:
+    kinds, statuses, moderation actions, limits, `sanitise`, honeypot,
+    minimum-time, rate limit, `validateSubmissionInput`, `isPubliclyVisible`,
+    `toPublicSubmission`, `allowedActions`, `applyModeration`.
+  - `src/lib/exchangeApi.ts` + `exchangeStatus.ts` — browser client and an
+    availability probe; a missing endpoint throws `ExchangeUnavailableError`
+    instead of reporting success.
+  - `frontend/scripts/exchange-server.ts` + `exchange-store.ts` — zero-dependency
+    `node:http` server on port 8787, atomic JSON storage in
+    `frontend/.exchange/` (gitignored), CORS, per-IP rate limits, honeypot,
+    scrypt + HMAC bearer tokens, moderation routes. `npm run exchange`.
+  - Screens: `ExchangeHome`, `QuestionRoomPage`, `CounterargumentArchivePage`,
+    `CorrespondencePage`, `RespondPage`, `AdminExchangePage` (`/admin/exchange`,
+    outside the book), one shared `SubmissionForm`.
+  - **Honesty rules**: with no API the forms render disabled with an explicit
+    "not connected" notice; the Counterargument Archive and the moderation
+    console say "not connected" rather than showing an empty list.
+  - **Privacy rules**: nothing is public until approved *and* published (two
+    steps); publication requires explicit consent; correspondence is never
+    published (server refuses); the public projection strips identity unless
+    `nameConsent` was given and never includes an email.
+- [x] **Reading view** gained a "Connected to this piece" block and a
+  "Responses" block (published responses + a link to the response form).
+- [x] **Titles/announcements fixed** for Exchange sub-screens and reading
+  views; `RootLayout` now resolves the room with `roomKeyForPath`, so the
+  chrome keeps its accent one level below the room.
+- [x] **Styles**: `styles/features.css` (graph, concepts, thread, index,
+  unfinished, chips) and `styles/exchange.css` (nav, forms, notices,
+  responses, question cards, moderation console); `reading.css` gained the
+  reading-view sections; `rooms.css` paper tints re-keyed to the new room ids.
+- [x] **Router** (`app/AppRouter.tsx`) builds every route from the registry,
+  including the Exchange's nested screens and `/admin/exchange` outside the
+  page-turn shell.
+- [x] **Tests rewritten for the new model** and extended: `validate.test.ts`,
+  `index.test.ts`, `rooms.test.ts`, plus new `content/graph.test.ts` and
+  `lib/exchangeRules.test.ts`.
+- [x] **Verification**: `npx tsc -b`, `npm run lint`, `npm test` **143/143**,
+  `npm run build` all green; every route (canonical + alias + feature +
+  Exchange screens + `/admin/exchange`) returns 200 through `vite preview`;
+  the Exchange flow exercised end-to-end through the preview proxy —
+  submit → 422 without consent / on honeypot → 201 pending → login → approve →
+  publish → visible in `GET /published` → unpublish → hidden; publish of
+  correspondence refused with 400; rate limit 429 on the sixth submission;
+  API stopped → proxy answers 502 → client reports "not connected".
+- [x] **Docs**: `docs/CONTENT_MODEL.md` written; `docs/TEST_CHECKLIST.md`
+  rewritten for the new suite plus an Exchange end-to-end section; this file
+  and its NEEDS MY INPUT list updated.
+
+### Stage 2 follow-up — Performance: per-room code splitting (2026-12-02)
+
+- [x] **Route-level code split** — every route component in `app/AppRouter.tsx`
+  is now a `React.lazy` module (foyer, list rooms, feature rooms, Exchange
+  screens, reading view, moderation console), so the entry chunk keeps only
+  what the shell needs at every moment: react, react-router, the registry, the
+  entrance, the page-turn engine, the chrome and the catalogue (titles must
+  resolve synchronously for `document.title`).
+- [x] **Preloading** — `app/preload.ts` registers the same loaders once and
+  warms chunks from three places, all silent and best-effort: neighbouring
+  rooms 300 ms after any arrival, hovered/focused links (one capture-phase
+  listener in `RootLayout`), and the target of a committed page turn
+  (`PageTurnStage`).
+- [x] **Failure handling** — `components/ui/ChunkBoundary.tsx` reports "This
+  page did not load." with a reload around a failed chunk (React caches
+  failures and will not retry); the under-layer shows a blank "Setting the
+  page…" sheet while a chunk is still in flight.
+- [x] **Bug found and fixed during verification:** the idle warm-up only
+  matched single-segment paths, so it never ran on the Foyer (`/`) or from a
+  reading-view deep link (`/essays/some-slug`). `preloadAdjacentPaths` now
+  resolves the room with `roomKeyForPath`, and `src/app/preload.test.ts`
+  covers the room, Foyer, deep-link, alias, unknown-path, screen/pattern and
+  retry-after-failure cases.
+- [x] **Bundle report** — `docs/BUNDLE_REPORT.md`: first paint 768.51 kB /
+  225.01 kB gz → **427.67 kB / 121.45 kB gz (−26.8% / −26.1%)**; entry JS
+  670.26 kB / 206.98 kB gz → **328.10 kB / 103.20 kB gz (−51.0% / −50.1%)**;
+  whole site +11.73 kB raw (splitting costs a little, never opening a room
+  costs a lot). Open item recorded there: framer-motion is now the largest
+  single thing in the first room (121.22 kB / 39.32 kB gz) — **since closed**,
+  see the Stage 3 follow-up log below.
+- [x] Verified in headless Chromium against `vite preview`: entrance → enter →
+  foyer, idle warm fetches the neighbouring room chunks, hover on `/about`
+  fetches `AboutPage`, deep link fetches `ReadingView` and its dependencies,
+  all routes + 404 + the reserved reading sheet render, **zero
+  console/page errors**. `npx tsc -b`, `npm run lint`, `npm test`
+  **156/156**, `npm run build` green (entry 328.05 kB / 103.19 kB gz).
+
+---
+
+### Stage 3 — Dressing: ambient ornament, Marginalia, Cabinet, Books shelf (2026-12-02)
+
+- [x] **Registry** — `rooms.ts` gained `RoomOrnament`
+  (`lamplight|window|curtain|shelf|glass|paper|thread|ledger`) and an
+  `ornament` on all fifteen rooms; `RoomRender` gained `'shelf'` and
+  `'cabinet'` — Books now renders `shelf`, Collections renders `cabinet`
+  (both keep `<Outlet/>` so a piece still opens as the reserved sheet).
+- [x] **Ambient layer** — one `<div class="room__ambient" data-ornament
+  aria-hidden>` as the first child of every `.room` (RoomScaffold, FoyerPage,
+  AboutPage; the About page needed its own), `z-index: 0`,
+  `pointer-events: none`. New `styles/ambient.css` draws the eight motifs
+  (drifting motes, window bloom, curtain sway, shelf dust, glass caustics,
+  paper fibres, thread pulse, ledger rules) and kills every animation under
+  `prefers-reduced-motion` and `html[data-motion='reduced']`.
+- [x] **Marginalia** — `MarginalNote {anchor, note}` + `ArchiveItem.marginalia`.
+  `Markdown.tsx` appends a superscript mark (button, `aria-expanded` /
+  `aria-controls`) to each block containing an anchor and the note itself:
+  margin column on wide viewports, inline gloss below 1100 px. Components are
+  memoised on the notes so ReadingView's scroll re-renders never remount them
+  and close open notes. `validate.ts` `checkMarginalia`: missing array /
+  anchor / note text and anchors absent from the body are errors;
+  multi-occurrence and duplicate anchors are warnings.
+- [x] **Cabinet** (`CabinetPage` + `styles/catalogue.css`) — single-open
+  accordion (`aria-expanded` / `aria-controls`, hidden panel), summary, tags
+  and **Open the full record** link, `drawer-open` animation, honest empty
+  state, `<Outlet/>`.
+- [x] **Books shelf** (`BooksShelfPage` + `content/catalogue.ts`) — search
+  (title/author/year/tags/summary/body), sort (recency/title/year/author),
+  author chips with `aria-pressed`, `aria-live` count, spine heights hashed
+  from the slug, no-match + **Clear the filters**, honest empty state,
+  `<Outlet/>`.
+- [x] **Tests** — `npm test` **176/176**: new `catalogue.test.ts`, six
+  marginalia validation cases, ornament/render registry invariants, plus the
+  earlier `preload.test.ts`. `npx tsc -b`, `npm run lint`, `npm run build`
+  green (entry 328.96 kB / 103.40 kB gz).
+- [x] **Verified in headless Chromium** with temporary fixtures (removed
+  again afterwards): 15/15 rooms render the right ornament with no overflow;
+  motes animate with motion on and stop under `prefers-reduced-motion`
+  (`data-motion="reduced"`, `animation-name: none`); shelf search/chips/sort/
+  clear/spine→reading all behave; cabinet opens one drawer at a time and
+  links to the record; marginalia marks open the note **in the margin**
+  (x=840 vs paragraph right=816) on desktop and **inline** at 390 px —
+  **41/41**, zero console/page errors (the Exchange API was running so the
+  Responses probe answered honestly instead of 502). Re-checked on the clean
+  tree: empty shelf/cabinet/essays states, no overflow, zero errors.
+
+---
+
+### Stage 3 follow-up — framer-motion removed from the first room (2026-12-02)
+
+- [x] **`Reveal` is CSS + one IntersectionObserver**
+  (`components/ui/Reveal.tsx`): same behaviour as the old framer-motion
+  `whileInView` — opacity 0 → 1 and 18px → 0 over 0.6 s ease-out, once, with
+  an optional delay. Reduced motion (OS setting *or* the in-app toggle) renders
+  the children in a plain wrapper with no `.reveal` class. Styles in
+  `rooms.css`: `.reveal`, `[data-shown='true']`, plus
+  `prefers-reduced-motion` and `html[data-motion='reduced']` overrides.
+- [x] **`framer-motion` removed** from `package.json` and the lock file. The
+  only remaining imports are in `frontend/legacy/`, which is outside
+  `tsconfig`'s `include` and never bundled.
+- [x] **Bundle** (`docs/BUNDLE_REPORT.md`, new update section): `Reveal-*.js`
+  121.22 kB / 39.32 kB gz → **0.67 kB / 0.42 kB gz**; first-room JS (entry +
+  Reveal) 450.18 / 142.72 → **332.93 kB / 104.67 kB gz (−26.0% / −26.7%)**;
+  whole-site JS 572.35 kB / 184.10 kB gz. Entry sourcemap audited: 59
+  expected modules (react, react-router, chrome, entrance, page-turn,
+  catalogue), no animation library, markdown or Exchange code.
+- [x] **Verified in headless Chromium against `vite preview`: 17/17 pass, zero
+  console/page errors** — in-view reveals fade in, below-fold reveals wait for
+  scroll, OS reduced motion renders no `.reveal` wrappers at all, the in-app
+  `html[data-motion='reduced']` CSS rule forces a hidden reveal visible then
+  restores it once the 0.6 s transition ends, `RoomScaffold` rooms reveal
+  their content, the entrance and its skip path are unaffected, the `Reveal`
+  chunk is 0.68 kB, and no framer-motion asset is ever requested.
+- [x] `npx tsc -b`, `npm run lint`, `npm test` **183/183**, `npm run build`
+  green. README stack note corrected (it still claimed framer-motion drove the
+  entrance and page turns), `docs/BUNDLE_REPORT.md` open item closed, and
+  `docs/TEST_CHECKLIST.md` brought up to date (183 tests / 10 files, the
+  missing `exchange-store` section, `preload.test.ts` header).
 
 ---
 
 ## Remaining Work
 
-- [ ] **Publish real content.** All four `src/content/entries/*.ts` arrays are intentionally empty; every room shows a labelled empty state. Add only original work.
-- [ ] **Stage 2+ redesign requirements** (see `docs/AUDIT.md` §8): fully
-  dressed room environments (lighting, ambient motion, ornament beyond the
-  registered palette accents), the interactive features — Intellectual
-  Genealogy, Index of Ideas, Red Thread, Marginalia, Cabinet drawers,
-  Unfinished Archive cards, Books Read shelf with filters — the §8 content
-  model with typed relationships and build-time validation, and
-  `docs/CONTENT_MODEL.md`.
-- [ ] **Tests**: content validation, router/history logic and
-  sound-preference persistence (`vitest`, already justified as a dev-only
-  addition) plus `docs/TEST_CHECKLIST.md`.
-- [ ] **Performance**: per-room code splitting, lazy graph/audio/particles,
-  and the before/after bundle report (current: 629.35 kB / 195.90 kB gzip JS,
-  75.69 kB / 14.91 kB gzip CSS).
-- [ ] Optional authoring polish: featured flag, summaries, tags, and reading-time overrides per entry.
-- [ ] Optional: trim legacy backend entries from the root `.gitignore`.
+- [ ] **Publish real content.** Every array under `src/content/entries/` is
+  intentionally empty (11 files); every room shows a labelled empty state.
+  Add only original work. `npm test` will catch a dangling `related[]` ref.
+- [ ] **The Exchange has no host.** `render.yaml` and `vercel.json` deploy the
+  site statically, so `npm run exchange` only runs on a machine that has it.
+  Decide whether to host the API somewhere, or leave the site in its honest
+  "not connected" state.
+- [x] **Performance**: done — per-room code splitting, neighbour/hover/turn
+  preloading, failed-chunk boundary, `docs/BUNDLE_REPORT.md`, and the recorded
+  open item closed: `Reveal` is now CSS + IntersectionObserver and
+  framer-motion is gone from the bundle (−26% first-room JS; see the Stage 3
+  follow-up log above). One open item remains in the report: the content
+  catalogue rides in the entry for synchronous titles — generate a title index
+  at build time when the archive grows.
+- [x] **Stage 3 dressing**: done — ambient ornament in all fifteen rooms,
+  Marginalia, Cabinet drawers, Books shelf with filters (see the Stage 3 log
+  above). Genealogy, Red Thread, Index, Unfinished Archive and Collections
+  were already done earlier.
+- [ ] Optional authoring polish: featured flag, summaries, tags, and
+  reading-time overrides per entry.
+- [x] Optional: trim legacy backend entries from the root `.gitignore` —
+  done (Python/venv lines removed; only `node_modules/`, `dist/`, `.env`
+  remain, plus `.exchange/` in `frontend/.gitignore`).
+
+---
+
+## NEEDS MY INPUT
+
+Nothing below has been invented. Every item is a labelled placeholder waiting
+for the author's own words.
+
+### Room descriptions (`src/content/rooms.ts`, `TO_SUPPLY`)
+
+- [ ] The Study of Self — description
+- [ ] The Discipline of the Body — description
+- [ ] The Private Study — description
+
+### Empty-state copy marked `TODO: author to supply`
+
+- [ ] Collections — `emptyMessage`
+- [ ] Unfinished Archive — `emptyMessage`
+- [ ] The Exchange — `emptyMessage`
+
+### Reserved, un-invented
+
+- [ ] About — the biographical note (`about.emptyMessage` says so explicitly)
+- [ ] The Foyer epigraph / featured selection — needs real entries to exist
+
+### Open decisions
+
+- [ ] Which rooms the author actually wants to write in. The three protected
+  list rooms (`study-of-self`, `discipline-of-the-body`, `private-study`) and
+  `private-study`'s `collection` binding are wired but empty.
+- [ ] Whether the Question Room should ship with any questions at all, or stay
+  empty until the author has something to ask.
+- [ ] Where the Exchange API should run in production (see Remaining Work).
+- [ ] Whether the moderation password will be set per environment or shared.
 
 ---
 
@@ -251,3 +534,14 @@
 | 2026-11-29 | Five-section header navigation superseded by the room chrome + index | Superseded |
 | 2026-11-29 | Stage 1 complete: room router, page-turn engine, reading overlay, shell chrome | Done |
 | 2026-11-29 | Entrance replay ("Enter again") and focus handoff to the page-turn region | Done |
+| 2026-12-01 | vitest + jsdom as dev-only test runner (audit Q4); CI runs `npm test` | Done |
+| 2026-12-01 | Fifteen-room registry; the seven protected names exact; old routes become aliases | Approved |
+| 2026-12-01 | One `ArchiveItem` schema for every catalogue; `Concept` for relationships | Approved |
+| 2026-12-01 | Dangling `related[]` / `connections` refs are validation **errors** | Approved |
+| 2026-12-01 | Drafts readable only at `/unfinished/<slug>` | Approved |
+| 2026-12-01 | The Exchange: local file-backed API (`npm run exchange`), zero dependencies | Approved |
+| 2026-12-01 | Exchange forms are disabled and say so when storage is not connected | Approved |
+| 2026-12-01 | Two-step moderation (approve, then publish) with consent required to publish | Approved |
+| 2026-12-01 | Correspondence is never published, by the server and by the public projection | Approved |
+| 2026-12-01 | Protected-room and About copy left as labelled placeholders for the author | Approved |
+| 2026-12-02 | framer-motion removed; `Reveal` is CSS + IntersectionObserver (audit Q6/R4, decided with numbers) | Done |
