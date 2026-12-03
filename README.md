@@ -88,7 +88,7 @@ frontend/
       exchangeRules.ts     Submission rules, shared by browser and server
       exchangeApi.ts       Browser API client
       exchangeStatus.ts    Availability probe
-      format, prefs, sound, useDocumentTitle
+      format, prefs, useDocumentTitle
     pages/                 room, foyer, about, genealogy, red-thread, index,
                            unfinished, exchange, NotFoundPage
     styles/                tokens, shell, entrance, pageturn, reading, rooms,
@@ -178,7 +178,7 @@ cd frontend
 npm install
 npm run dev        # http://127.0.0.1:5173
 npm run lint       # Oxlint
-npm test           # Vitest unit suite (content, graph, exchange rules, prefs, sound)
+npm test           # Vitest unit suite (content, graph, exchange rules, prefs)
 npm run build      # tsc -b + vite build → dist/
 npm run preview    # serve the production bundle
 npm run exchange   # optional: the Exchange API on :8787

@@ -13,7 +13,6 @@ import { ChunkBoundary } from '../ui/ChunkBoundary';
 import {
   adjacentRoomPath,
   directionFor,
-  flipsFor,
   isRoomPath,
   normalizePath,
   readHistoryIndex,
@@ -21,45 +20,37 @@ import {
   roomKeyForPath,
   type RoomId,
 } from '../../content/rooms';
-import { has3dSupport } from '../../lib/capabilities';
-import { clamp, easePage } from '../../lib/easing';
+import { hasWebGL } from '../../lib/capabilities';
 import { useReducedMotionPref } from '../../lib/prefs';
-import { playSound } from '../../lib/sound';
+import type { CurlSession } from './curl';
 
 /* ---------------------------------------------------------------------------
-   Page-turn engine.
+   Page-turn engine — full-screen page curl.
 
-   Two layers: `.pt__layer--under` always carries the live room, and while a turn
-   runs a `.pt__layer--leaf` carries the room being left behind and hinges away
-   to reveal it. The engine writes the hinge angle, progress, projected width and
-   per-slice shading that pageturn.css consumes, so the shading stays tied to
-   the angle frame by frame.
+   The whole viewport is one sheet of paper. On a room-to-room navigation the
+   outgoing shell is rasterised, a WebGL canvas is mounted over the live page
+   (pixel-identical, so nothing flickers), the router commits the new room
+   underneath, its shell is rasterised as the floor, and the vertex shader
+   bends the outgoing sheet around a cylinder that travels across the screen —
+   curved edge, perspective, cast shadow, lit front and sheen backside. The
+   canvas lives only for the turn; the live DOM carries the site otherwise.
 
-   Turns start in two ways:
-   * a navigation (click, keyboard, room index) — the outgoing room is captured
-     from the previous outlet, direction comes from the history index;
-   * a pointer drag — the leaf lifts with the pointer first and only commits the
-     navigation when the drag is far enough.
+   Turns start from the arrows, a sideways swipe, the arrow keys, the room
+   index, or browser back/forward (direction comes from the history index;
+   the arrows and swipes announce their own intent). While a turn is being
+   prepared or is in flight, navigation is locked and later arrivals either
+   retarget the preparation or cancel the sheet outright — never two turns
+   at once.
+
+   Reduced motion, a missing WebGL context, or a failed capture fall back to
+   a short crossfade of the old room over the new one. Navigation is never
+   blocked.
    --------------------------------------------------------------------------- */
 
-const MAX_ANGLE = 96;
-const TURN_MS = 620;
-const PAPER_MS = 300;
-const REDUCED_MS = 240;
-const SLICES = 12;
-const DRAG_START = 10;
-const DRAG_COMMIT = 0.3;
-const DRAG_SPAN = 0.45;
-
-type FlipMode = 'auto' | 'drag' | 'settle' | 'cancel';
-
-type Flip = {
-  dir: 1 | -1;
-  total: number;
-  index: number;
-  mode: FlipMode;
-  fromP: number;
-};
+const TURN_MS = 780;
+const FADE_MS = 240;
+const SWIPE_MIN = 56;
+const FRAMES_BEFORE_SWAP = 2;
 
 type View = {
   key: string;
@@ -69,52 +60,74 @@ type View = {
   current: ReactNode;
 };
 
-type Drag = {
-  pointerId: number;
-  startX: number;
-  startY: number;
+type PendingTurn = {
+  adopted: View;
   dir: 1 | -1;
-  target: string;
+  distance: number;
 };
 
-/** Scroll offset of the room currently on screen, so the leaf can inherit it. */
+/** Scroll offset of the room currently on screen, so a fading leaf keeps it. */
 function readScroll(stage: HTMLElement): number {
   return (
     stage.querySelector<HTMLElement>('.pt__layer--under .room__scroll')?.scrollTop ?? 0
   );
 }
 
-export function PageTurnStage({ children }: { children: ReactNode }) {
+function nextFrames(count: number): Promise<void> {
+  return new Promise((resolve) => {
+    const tick = (left: number) => {
+      if (left <= 0) resolve();
+      else requestAnimationFrame(() => tick(left - 1));
+    };
+    tick(count);
+  });
+}
+
+export function PageTurnStage({
+  children,
+  onDisplayPath,
+}: {
+  children: ReactNode;
+  onDisplayPath?: (pathname: string) => void;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const reduced = useReducedMotionPref();
-  const [has3d] = useState(has3dSupport);
+  const [webgl] = useState(hasWebGL);
 
   const stageRef = useRef<HTMLDivElement>(null);
-  const slicesRef = useRef<HTMLElement[]>([]);
-  const flipRef = useRef<Flip | null>(null);
-  const dragRef = useRef<Drag | null>(null);
-  const gestureRef = useRef(false);
+  const viewRef = useRef<View | null>(null);
+  const pendingRef = useRef<PendingTurn | null>(null);
+  const sessionRef = useRef<CurlSession | null>(null);
+  const intentDirRef = useRef<1 | -1 | null>(null);
+  const warmedRef = useRef(false);
+  const swipeRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
 
-  const [flip, setFlipState] = useState<Flip | null>(null);
-  const [leaf, setLeafState] = useState<{ content: ReactNode; scrollTop: number } | null>(null);
-
-  const setFlip = useCallback((next: Flip | null) => {
-    flipRef.current = next;
-    setFlipState(next);
-  }, []);
-
-  const setLeaf = useCallback((content: ReactNode, scrollTop: number) => {
-    setLeafState(content === null ? null : { content, scrollTop });
-  }, []);
-
-  const [view, setView] = useState<View>(() => ({
+  const [view, setViewState] = useState<View>(() => ({
     key: location.key,
     pathname: location.pathname,
     roomId: roomKeyForPath(normalizePath(location.pathname)),
     historyIndex: readHistoryIndex(window.history.state),
     current: children,
   }));
+  const [pending, setPendingState] = useState<PendingTurn | null>(null);
+  const [leaf, setLeafState] = useState<{ content: ReactNode; scrollTop: number } | null>(null);
+
+  viewRef.current = view;
+
+  const setView = useCallback((next: View) => {
+    viewRef.current = next;
+    setViewState(next);
+  }, []);
+
+  const setPending = useCallback((next: PendingTurn | null) => {
+    pendingRef.current = next;
+    setPendingState(next);
+  }, []);
+
+  const setLeaf = useCallback((content: ReactNode, scrollTop: number) => {
+    setLeafState(content === null ? null : { content, scrollTop });
+  }, []);
 
   /* --- adopt each navigation ------------------------------------------------ */
 
@@ -128,155 +141,188 @@ export function PageTurnStage({ children }: { children: ReactNode }) {
       historyIndex,
       current: children,
     };
+    const dir = intentDirRef.current ?? directionFor(view.historyIndex, historyIndex);
+    intentDirRef.current = null;
 
-    if (gestureRef.current) {
-      setView(adopted);
-    } else if (
-      view.roomId !== null &&
-      roomId !== null &&
-      roomId !== view.roomId &&
+    const fromRoom = view.roomId;
+    const toRoom = roomId;
+    const roomChange =
+      fromRoom !== null &&
+      toRoom !== null &&
+      toRoom !== fromRoom &&
       isRoomPath(location.pathname) &&
-      isRoomPath(view.pathname)
-    ) {
-      const scrollTop = stageRef.current ? readScroll(stageRef.current) : 0;
-      setView(adopted);
-      setLeaf(view.current, scrollTop);
-      setFlip({
-        dir: directionFor(view.historyIndex, historyIndex),
-        total: flipsFor(roomDistance(view.roomId, roomId)),
-        index: 0,
-        mode: 'auto',
-        fromP: 0,
-      });
-    } else {
-      setView(adopted);
+      isRoomPath(view.pathname);
+    const curlable = roomChange && !reduced && webgl;
+
+    if (sessionRef.current) {
+      /* A turn is already in flight: drop the sheet, land instantly. */
+      sessionRef.current.abort();
+      sessionRef.current.destroy();
+      sessionRef.current = null;
+      setPending(null);
       setLeaf(null, 0);
-      setFlip(null);
+      setView(adopted);
+    } else if (curlable && fromRoom !== null && toRoom !== null) {
+      if (pendingRef.current?.adopted.key !== location.key) {
+        setLeaf(null, 0);
+        setPending({
+          adopted,
+          dir,
+          distance: roomDistance(fromRoom, toRoom),
+        });
+      }
+      /* Same target already prepared — keep the old page on screen while
+         the capture finishes. */
+    } else if (roomChange && !pendingRef.current) {
+      /* Crossfade fallback: old room fades out over the new one. */
+      const scrollTop = stageRef.current ? readScroll(stageRef.current) : 0;
+      setLeaf(view.current, scrollTop);
+      setView(adopted);
+    } else {
+      if (pendingRef.current) setPending(null);
+      setLeaf(null, 0);
+      setView(adopted);
     }
   }
 
-  /* --- shading + the flip loop --------------------------------------------- */
-
-  const applyProgress = useCallback((progress: number) => {
-    const stage = stageRef.current;
-    const active = flipRef.current;
-    if (!stage || !active) return;
-
-    const magnitude = MAX_ANGLE * easePage(progress);
-    const radians = (magnitude * Math.PI) / 180;
-
-    stage.style.setProperty('--pt-p', progress.toFixed(4));
-    stage.style.setProperty('--pt-a', (active.dir * magnitude).toFixed(3));
-    stage.style.setProperty('--pt-dir-sign', String(active.dir));
-    stage.style.setProperty('--pt-cos', Math.abs(Math.cos(radians)).toFixed(4));
-
-    const slices = slicesRef.current;
-    for (let i = 0; i < slices.length; i += 1) {
-      const across = (i + 0.5) / slices.length;
-      const fromHinge = active.dir === 1 ? across : 1 - across;
-      // the free edge is pulled first; the paper bows behind it
-      const local = radians * (0.6 + 0.4 * fromHinge);
-      const lit = Math.max(0, Math.cos(local));
-      const dark = clamp((1 - lit) * (0.35 + 0.55 * fromHinge) * 0.85, 0, 0.8);
-      const gloss =
-        clamp(lit * lit * (0.35 - 0.25 * fromHinge), 0, 0.5) * clamp(magnitude / 24, 0, 1);
-      slices[i].style.setProperty('--d', dark.toFixed(3));
-      slices[i].style.setProperty('--g', gloss.toFixed(3));
-    }
-  }, []);
-
-  const clearStage = useCallback(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    stage.style.setProperty('--pt-p', '0');
-    stage.style.setProperty('--pt-a', '0');
-    stage.style.setProperty('--pt-cos', '1');
-    for (const slice of slicesRef.current) {
-      slice.style.setProperty('--d', '0');
-      slice.style.setProperty('--g', '0');
-    }
-  }, []);
-
-  const finish = useCallback(
-    (committed: boolean) => {
-      clearStage();
-      gestureRef.current = false;
-      dragRef.current = null;
-      setLeaf(null, 0);
-      setFlip(null);
-      if (!committed) return;
-      const active = document.activeElement;
-      if (!active || active === document.body) stageRef.current?.focus();
-    },
-    [clearStage, setFlip, setLeaf],
-  );
+  /* --- the turn ------------------------------------------------------------ */
 
   useEffect(() => {
-    if (!flip) return undefined;
+    if (!pending) return undefined;
+    let cancelled = false;
 
-    slicesRef.current = Array.from(
-      stageRef.current?.querySelectorAll<HTMLElement>('.pt__slice') ?? [],
-    );
-
-    const audible = flip.mode === 'settle' || (flip.mode === 'auto' && flip.index === 0);
-    if (audible) playSound('page-turn');
-
-    if (flip.mode === 'drag') return undefined;
-
-    let frame = 0;
-    const from = flip.fromP;
-    const cancel = flip.mode === 'cancel';
-    const to = cancel ? 0 : 1;
-    const span = Math.abs(to - from);
-    const base = reduced ? REDUCED_MS : flip.index === 0 ? TURN_MS : PAPER_MS;
-    const duration = Math.max(90, base * Math.max(0.3, span));
-    const startedAt = performance.now();
-
-    applyProgress(from);
-
-    const step = (now: number) => {
-      const t = clamp((now - startedAt) / duration, 0, 1);
-      applyProgress(from + (to - from) * (reduced ? t : easePage(t)));
-
-      if (t < 1) {
-        frame = requestAnimationFrame(step);
-        return;
+    const landWithFade = () => {
+      /* Swap failed before the sheet went up: adopt the new room under a
+         leaf that fades away, exactly like the reduced-motion path. If the
+         swap already happened, there is nothing left to fade. */
+      const stage = stageRef.current;
+      const old = viewRef.current;
+      if (old && old.key !== pending.adopted.key) {
+        const scrollTop = stage ? readScroll(stage) : 0;
+        setLeaf(old.current, scrollTop);
+        setView(pending.adopted);
       }
-
-      if (cancel) {
-        finish(false);
-        return;
-      }
-
-      const current = flipRef.current;
-      if (current && current.index < current.total - 1) {
-        setFlip({ ...current, index: current.index + 1, mode: 'auto', fromP: 0 });
-        return;
-      }
-
-      finish(true);
+      setPending(null);
     };
 
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [flip, reduced, applyProgress, finish, setFlip]);
+    const finishWith = async (session: CurlSession, fadeSheet: boolean) => {
+      if (fadeSheet) {
+        const canvas = document.querySelector<HTMLCanvasElement>('canvas.pt__gl');
+        canvas?.classList.add('pt__gl--fade');
+        await nextFrames(16);
+      }
+      session.abort();
+      session.destroy();
+      if (sessionRef.current === session) sessionRef.current = null;
+      setPending(null);
+      const active = document.activeElement;
+      if (!active || active === document.body) stageRef.current?.focus();
+    };
 
+    (async () => {
+      try {
+        const curl = await import('./curl');
+        if (cancelled) return;
+
+        const session = await curl.prepareCurl(pending.dir);
+        if (cancelled) {
+          session?.destroy();
+          return;
+        }
+        if (!session) {
+          landWithFade();
+          return;
+        }
+
+        session.mount();
+        sessionRef.current = session;
+        await nextFrames(FRAMES_BEFORE_SWAP);
+        if (cancelled || pendingRef.current !== pending) {
+          session.abort();
+          session.destroy();
+          sessionRef.current = null;
+          return;
+        }
+
+        /* Swap the live DOM to the new room — hidden beneath the sheet,
+           which still shows the old one pixel for pixel. */
+        setView(pending.adopted);
+        await nextFrames(FRAMES_BEFORE_SWAP);
+        if (cancelled || pendingRef.current !== pending) {
+          session.abort();
+          session.destroy();
+          sessionRef.current = null;
+          return;
+        }
+
+        const captured = await session.captureIncoming();
+        if (cancelled || pendingRef.current !== pending) {
+          session.abort();
+          session.destroy();
+          sessionRef.current = null;
+          return;
+        }
+        if (!captured) {
+          /* Outgoing sheet is up but the floor could not be captured:
+             fade the sheet away to reveal the live room beneath. */
+          await finishWith(session, true);
+          return;
+        }
+
+        const duration = TURN_MS * (1 + 0.12 * Math.min(pending.distance - 1, 4));
+        await session.animate(duration);
+        if (cancelled) return;
+        await finishWith(session, false);
+      } catch {
+        const session = sessionRef.current;
+        sessionRef.current = null;
+        if (session) {
+          session.abort();
+          session.destroy();
+        }
+        if (!cancelled && pendingRef.current === pending) landWithFade();
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      const session = sessionRef.current;
+      if (session) {
+        session.abort();
+        session.destroy();
+        sessionRef.current = null;
+      }
+    };
+  }, [pending, setView, setPending, setLeaf]);
+
+  /* A fading crossfade leaf removes itself once the fade has run. */
   useEffect(() => {
-    if (!leaf) return;
+    if (!leaf) return undefined;
     const surface = stageRef.current?.querySelector<HTMLElement>(
       '.pt__layer--leaf .room__scroll',
     );
     if (surface) surface.scrollTop = leaf.scrollTop;
-  }, [leaf]);
+    const timer = window.setTimeout(() => setLeaf(null, 0), FADE_MS + 60);
+    return () => window.clearTimeout(timer);
+  }, [leaf, setLeaf]);
 
-  /* --- warming the next room ---------------------------------------------- */
+  /* Chrome follows the page actually on screen, not the URL mid-turn. */
+  useEffect(() => {
+    onDisplayPath?.(view.pathname);
+  }, [view.pathname, onDisplayPath]);
 
-  /* The two neighbouring rooms, fetched shortly after every arrival, so the
-     common turn lands on a room that is already there. */
+  /* --- warming the next room and the curl chunk ---------------------------- */
+
   useEffect(() => {
     if (!view.roomId) return undefined;
     const timer = window.setTimeout(() => {
       preloadAdjacentPaths(view.pathname);
+      if (!warmedRef.current) {
+        warmedRef.current = true;
+        void import('./curl')
+          .then((module) => module.warmCaptureFonts())
+          .catch(() => undefined);
+      }
     }, 300);
     return () => window.clearTimeout(timer);
   }, [view.pathname, view.roomId]);
@@ -289,90 +335,42 @@ export function PageTurnStage({ children }: { children: ReactNode }) {
     [view.roomId],
   );
 
+  const turning = pending !== null || leaf !== null;
+
   const turnTo = useCallback(
     (dir: 1 | -1) => {
       const target = targetFor(dir);
-      if (!target || flipRef.current) return;
+      if (!target || pendingRef.current || sessionRef.current || leaf) return;
       preloadPath(target);
+      intentDirRef.current = dir;
       navigate(target);
     },
-    [navigate, targetFor],
+    [navigate, targetFor, leaf],
   );
 
   const handlePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || flipRef.current) return;
+    if (event.button !== 0 || pendingRef.current || sessionRef.current) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest('a, button, input, textarea, select')) return;
-    dragRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      dir: 1,
-      target: '',
-    };
+    if (target?.closest('a, button, input, textarea, select, [contenteditable="true"]')) return;
+    swipeRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
   }, []);
 
-  const handlePointerMove = useCallback(
+  const handlePointerUp = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      const pending = dragRef.current;
-      const stage = stageRef.current;
-      if (!pending || pending.pointerId !== event.pointerId || !stage) return;
-
-      const dx = event.clientX - pending.startX;
-      const dy = event.clientY - pending.startY;
-
-      if (!gestureRef.current) {
-        if (Math.abs(dx) < DRAG_START || Math.abs(dx) < Math.abs(dy)) return;
-        const dir: 1 | -1 = dx < 0 ? 1 : -1;
-        const target = targetFor(dir);
-        if (!target) {
-          dragRef.current = null;
-          return;
-        }
-        gestureRef.current = true;
-        pending.dir = dir;
-        pending.target = target;
-        preloadPath(target);
-        stage.dataset.dragging = 'true';
-        stage.setPointerCapture(event.pointerId);
-        setLeaf(view.current, readScroll(stage));
-        setFlip({ dir, total: 1, index: 0, mode: 'drag', fromP: 0 });
-      }
-
-      applyProgress(clamp(Math.abs(dx) / (stage.clientWidth * DRAG_SPAN), 0, 1));
+      const start = swipeRef.current;
+      swipeRef.current = null;
+      if (!start || start.pointerId !== event.pointerId) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      turnTo(dx < 0 ? 1 : -1);
     },
-    [applyProgress, setFlip, setLeaf, targetFor, view],
+    [turnTo],
   );
 
-  const endDrag = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      const active = dragRef.current;
-      const stage = stageRef.current;
-      if (!active || active.pointerId !== event.pointerId) return;
-
-      dragRef.current = null;
-      stage?.removeAttribute('data-dragging');
-
-      const current = flipRef.current;
-      const progress = stage
-        ? clamp(Math.abs(event.clientX - active.startX) / (stage.clientWidth * DRAG_SPAN), 0, 1)
-        : 0;
-
-      if (!gestureRef.current || !current) {
-        gestureRef.current = false;
-        return;
-      }
-
-      if (progress >= DRAG_COMMIT) {
-        playSound('page-turn');
-        setFlip({ ...current, mode: 'settle', fromP: progress, index: 0, total: 1 });
-        navigate(active.target);
-      } else {
-        setFlip({ ...current, mode: 'cancel', fromP: progress });
-      }
-    },
-    [navigate, setFlip],
-  );
+  const handlePointerCancel = useCallback(() => {
+    swipeRef.current = null;
+  }, []);
 
   /* --- keyboard ------------------------------------------------------------- */
 
@@ -381,7 +379,7 @@ export function PageTurnStage({ children }: { children: ReactNode }) {
       const active = document.activeElement as HTMLElement | null;
       if (active?.closest('.entrance, .reading, .toc')) return;
       if (active?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (flipRef.current) return;
+      if (pendingRef.current || sessionRef.current || leaf) return;
 
       if (event.key === 'ArrowRight' || event.key === 'PageDown') {
         event.preventDefault();
@@ -394,93 +392,68 @@ export function PageTurnStage({ children }: { children: ReactNode }) {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [turnTo]);
+  }, [turnTo, leaf]);
 
   const nextRoom = targetFor(1);
   const previousRoom = targetFor(-1);
-  const dir = flip?.dir ?? 1;
 
-  /* Shown wherever a chunk has not arrived yet — under the turning leaf, and
-     on the leaf itself when a turn overtakes a room still being fetched. */
-  const pending = <div className="pt__loading">Setting the page…</div>;
+  /* Shown wherever a chunk has not arrived yet — beneath the turning sheet. */
+  const pendingSheet = <div className="pt__loading">Setting the page…</div>;
 
   return (
     <div
       aria-label="Archive pages"
       className="pt"
-      data-3d={has3d ? 'on' : 'off'}
-      data-dir={dir}
       data-motion={reduced ? 'reduced' : 'full'}
       id="main-content"
       ref={stageRef}
       role="region"
       tabIndex={-1}
-      onPointerCancel={endDrag}
+      onPointerCancel={handlePointerCancel}
       onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={endDrag}
+      onPointerUp={handlePointerUp}
     >
       <div
         className="pt__layer pt__layer--under"
-        data-idle={flip ? 'false' : 'true'}
+        data-idle={turning ? 'false' : 'true'}
         key={view.roomId ?? 'missing'}
       >
         {/* A room that has not been fetched yet suspends here rather than
-            taking the whole stage down, so the leaf keeps turning over it. */}
+            taking the whole stage down. */}
         <ChunkBoundary>
-          <Suspense fallback={pending}>{children}</Suspense>
+          <Suspense fallback={pendingSheet}>{view.current}</Suspense>
         </ChunkBoundary>
-        {flip && flip.mode === 'drag' ? (
-          <div aria-hidden="true" className="pt__pageblock" />
-        ) : null}
       </div>
 
-      <div aria-hidden="true" className="pt__cast" />
-
-      {flip && leaf ? (
-        <div aria-hidden="true" className="pt__layer pt__layer--leaf" data-leaf={dir === 1 ? 'fwd' : 'back'}>
+      {leaf ? (
+        <div aria-hidden="true" className="pt__layer pt__layer--leaf">
           <div className="pt__face">
             <ChunkBoundary>
-              <Suspense fallback={pending}>{flip.index === 0 ? leaf.content : null}</Suspense>
+              <Suspense fallback={pendingSheet}>{leaf.content}</Suspense>
             </ChunkBoundary>
           </div>
-          <div className="pt__face pt__face--back" />
-          <div className="pt__slices">
-            {Array.from({ length: SLICES }, (_, index) => (
-              <span className="pt__slice" key={index} />
-            ))}
-          </div>
-          <span className="pt__thickness" />
         </div>
       ) : null}
 
-      {previousRoom && !flip ? (
+      {previousRoom && !turning ? (
         <button
           aria-label="Turn back to the previous room"
-          className="pt__peel pt__peel--prev"
+          className="pt__turn pt__turn--prev"
           onClick={() => turnTo(-1)}
           type="button"
         >
-          <span aria-hidden="true" className="pt__peel-face" />
-          <span aria-hidden="true" className="pt__peel-glyph">
-            ‹
-          </span>
-          <span className="pt__peel-label">Back</span>
+          <span aria-hidden="true">‹</span>
         </button>
       ) : null}
 
-      {nextRoom && !flip ? (
+      {nextRoom && !turning ? (
         <button
           aria-label="Turn on to the next room"
-          className="pt__peel pt__peel--next"
+          className="pt__turn pt__turn--next"
           onClick={() => turnTo(1)}
           type="button"
         >
-          <span aria-hidden="true" className="pt__peel-face" />
-          <span aria-hidden="true" className="pt__peel-glyph">
-            ›
-          </span>
-          <span className="pt__peel-label">Onward</span>
+          <span aria-hidden="true">›</span>
         </button>
       ) : null}
     </div>

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { OrnateSeal } from './OrnateSeal';
 import { has3dSupport } from '../../lib/capabilities';
 import { useReducedMotionPref } from '../../lib/prefs';
-import { playSound } from '../../lib/sound';
 import { site } from '../../content/site';
 
 type Stage = 'idle' | 'cracking' | 'opening' | 'fading';
@@ -127,7 +126,6 @@ export function EntranceCover({
       timers.push(
         window.setTimeout(
           () => {
-            playSound('cover-open');
             setStage('opening');
           },
           reduced ? 160 : CRACK_MS,
@@ -152,11 +150,9 @@ export function EntranceCover({
   const openBook = useCallback(() => {
     if (stage !== 'idle') return;
     if (reduced) {
-      playSound('cover-open');
       setStage('opening');
       return;
     }
-    playSound('seal-break');
     setStage('cracking');
   }, [stage, reduced]);
 

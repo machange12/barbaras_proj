@@ -208,17 +208,6 @@
   color: var(--room-accent);
 }
 
-.shell__footer-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.15rem 0.9rem;
-}
-
-.shell__footer a[aria-current='page'] {
-  color: var(--room-accent);
-}
-
 .shell__footer-spacer {
   flex: 1 1 auto;
 }

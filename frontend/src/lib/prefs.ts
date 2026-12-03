@@ -65,7 +65,6 @@ export function writeStored(key: string, value: string): void {
    --------------------------------------------------------------------------- */
 
 export const PREF_KEYS = {
-  sound: 'barbie:sound',
   motion: 'barbie:motion',
   textSize: 'barbie:text-size',
 } as const;
@@ -74,12 +73,11 @@ export const PREF_KEYS = {
 export type MotionPref = 'system' | 'on' | 'off';
 
 export type Prefs = {
-  sound: boolean;
   motion: MotionPref;
   textSize: number;
 };
 
-export const DEFAULT_PREFS: Prefs = { sound: false, motion: 'system', textSize: 1 };
+export const DEFAULT_PREFS: Prefs = { motion: 'system', textSize: 1 };
 
 function parseMotion(value: string): MotionPref {
   return value === 'on' || value === 'off' ? value : 'system';
@@ -93,7 +91,6 @@ function parseTextSize(value: string): number {
 
 function load(): Prefs {
   return {
-    sound: readStored(PREF_KEYS.sound, 'off') === 'on',
     motion: parseMotion(readStored(PREF_KEYS.motion, 'system')),
     textSize: parseTextSize(readStored(PREF_KEYS.textSize, '1')),
   };
@@ -118,11 +115,6 @@ function getSnapshot(): Prefs {
 
 export function usePrefs(): Prefs {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
-
-export function setSoundEnabled(enabled: boolean): void {
-  writeStored(PREF_KEYS.sound, enabled ? 'on' : 'off');
-  setPrefs({ ...prefs, sound: enabled });
 }
 
 export function setMotionPref(next: MotionPref): void {
@@ -179,7 +171,7 @@ export function toggleReducedMotion(effectiveReduced: boolean): void {
    Environment flags written to <html> so CSS can respond
    --------------------------------------------------------------------------- */
 
-export function useDocumentPrefs(): { reduced: boolean; sound: boolean; textSize: number } {
+export function useDocumentPrefs(): { reduced: boolean; textSize: number } {
   const prefsValue = usePrefs();
   const reduced = useReducedMotionPref();
 
@@ -201,5 +193,5 @@ export function useDocumentPrefs(): { reduced: boolean; sound: boolean; textSize
     return () => document.removeEventListener('visibilitychange', sync);
   }, []);
 
-  return { reduced, sound: prefsValue.sound, textSize: prefsValue.textSize };
+  return { reduced, textSize: prefsValue.textSize };
 }

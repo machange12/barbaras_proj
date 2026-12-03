@@ -2,7 +2,7 @@
 
 ## Project Transformation: The Reading Salon -> BARBIE
 
-**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Awaiting real content from the author.
+**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Stage 4 (WebGL page curl; sound removed) complete. Awaiting real content from the author.
 
 ---
 
@@ -447,6 +447,43 @@
 
 ---
 
+### Stage 4 — WebGL page curl, sound removed (2026-12-03)
+
+- [x] **Sound deleted** — `src/lib/sound.ts`, `sound.test.ts`, the chrome
+  control, entrance cues, `barbie:sound` pref, `hasWebAudio`, and
+  `docs/AUDIO_CREDITS.md` are gone. README and the test checklist no longer
+  mention them. `prefs.test.ts` keeps storage/text-size coverage (168 tests).
+- [x] **WebGL page curl** — new `components/pageturn/curl/`:
+  - `capture.ts` — rasterises `.shell` with `html-to-image`. The clone is
+    **mounted off-screen** during capture (a detached clone has empty
+    `getComputedStyle` and rasterises unstyled); scroll offsets are
+    compensated on the clone; fonts are inlined once per session.
+  - `gl.ts` — plain WebGL 1: incoming room as a lit floor with cast shadow,
+    outgoing sheet as a 160×2 grid bent around a travelling cylinder
+    (front = room pixels, back = warm paper + sheen). **`flat` is a GLSL
+    reserved word** — the local must not be named `flat`. Sheet draws even
+    before the incoming capture so the handoff from live DOM is seamless.
+  - `index.ts` — one session per turn: `prepareCurl` → `mount` →
+    `captureIncoming` → `animate` → `destroy`, with abort on navigation.
+- [x] **`PageTurnStage`** rewritten around the curl session: arrows, swipe,
+  Arrow/PageUp/PageDown and history direction all drive the same path;
+  reduced motion / no WebGL / failed capture fall back to a 240 ms crossfade
+  leaf. Chrome follows `onDisplayPath` so the room label tracks the sheet,
+  not the mid-turn URL. Corner-peel controls replaced by prev/next arrows.
+- [x] **Shell footer** slimmed to replay + contact + colophon (rooms live
+  behind the chrome index).
+- [x] **`hasWebGL()`** in `capabilities.ts` (with `loseContext` on the probe
+  canvas); `html-to-image` added as the only new runtime dependency.
+- [x] **Verification**: `npx tsc -b`, `npm run lint`, `npm test` **168/168**,
+  `npm run build` green. Headless Chromium curl audit **24/24, zero
+  console/page errors** — canvas lifecycle, keyboard/history turns,
+  reduced-motion fallback, mobile overflow, sound UI gone. Production
+  capture of `.shell` is fully styled. Bundle: entry 324.47 kB / 101.98 kB
+  gz, lazy `curl` chunk 22.68 kB / 8.69 kB gz, CSS 110.95 kB / 20.02 kB gz
+  (see `docs/BUNDLE_REPORT.md`).
+
+---
+
 ## Remaining Work
 
 - [ ] **Publish real content.** Every array under `src/content/entries/` is
@@ -545,3 +582,4 @@ for the author's own words.
 | 2026-12-01 | Correspondence is never published, by the server and by the public projection | Approved |
 | 2026-12-01 | Protected-room and About copy left as labelled placeholders for the author | Approved |
 | 2026-12-02 | framer-motion removed; `Reveal` is CSS + IntersectionObserver (audit Q6/R4, decided with numbers) | Done |
+| 2026-12-03 | Page-turn is a full-screen WebGL curl (lazy chunk); sound removed entirely | Done |

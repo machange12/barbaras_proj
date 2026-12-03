@@ -87,8 +87,8 @@ export function RoomIndexOverlay({
 
       <div className="toc__body">
         <p className="toc__note">
-          {rooms.length} rooms in one book. Turn pages with the corners, a sideways
-          drag, or the arrow keys.
+          {rooms.length} rooms in one book. Turn pages with the arrows, a sideways
+          swipe, or the arrow keys.
         </p>
 
         <div className="room-index">

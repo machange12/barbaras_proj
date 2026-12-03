@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useLocation, useOutlet } from 'react-router-dom';
 import { preloadPath } from '../../app/preload';
-import { getRoom, roomKeyForPath } from '../../content/rooms';
+import { getRoom, normalizePath, roomKeyForPath } from '../../content/rooms';
 import { useReducedMotionPref } from '../../lib/prefs';
 import { useRouteAnnouncement, useRouteDocumentTitle } from '../../app/useRouteDocumentTitle';
 import { PageTurnStage } from '../pageturn/PageTurnStage';
@@ -19,6 +19,10 @@ export function RootLayout() {
   const outlet = useOutlet();
   const reduced = useReducedMotionPref();
   const [indexOpen, setIndexOpen] = useState(false);
+  /* The path whose page is actually on screen. During a page curl the URL
+     has already moved while the outgoing sheet is still being captured, so
+     the chrome follows the stage rather than the router. */
+  const [displayPath, setDisplayPath] = useState(location.pathname);
 
   useRouteDocumentTitle();
   const announcement = useRouteAnnouncement();
@@ -26,7 +30,7 @@ export function RootLayout() {
   /* The room a path belongs to — including a reading view inside it, and the
      Exchange's own screens. `getRoomBySegment` alone goes blind one level
      below the room. */
-  const room = getRoom(roomKeyForPath(location.pathname) ?? undefined);
+  const room = getRoom(roomKeyForPath(normalizePath(displayPath)) ?? undefined);
 
   useEffect(() => {
     if (!location.hash) return;
@@ -67,10 +71,10 @@ export function RootLayout() {
       <RoomChrome onIndex={() => setIndexOpen(true)} room={room} />
 
       <main className="shell__main">
-        <PageTurnStage>{outlet}</PageTurnStage>
+        <PageTurnStage onDisplayPath={setDisplayPath}>{outlet}</PageTurnStage>
       </main>
 
-      <ShellFooter room={room} />
+      <ShellFooter />
 
       <p aria-live="polite" className="shell__live" id="shell-announcement" role="status">
         {announcement}

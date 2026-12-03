@@ -39,9 +39,9 @@ describe('safe storage', () => {
     const prefs = await freshPrefs();
 
     expect(prefs.getStorage()).toBeNull();
-    expect(prefs.readStored('barbie:sound', 'off')).toBe('off');
-    expect(() => prefs.writeStored('barbie:sound', 'on')).not.toThrow();
-    expect(prefs.readStored('barbie:sound', 'off')).toBe('on');
+    expect(prefs.readStored('barbie:motion', 'system')).toBe('system');
+    expect(() => prefs.writeStored('barbie:motion', 'on')).not.toThrow();
+    expect(prefs.readStored('barbie:motion', 'system')).toBe('on');
   });
 
   it('handles a missing localStorage without throwing', async () => {
@@ -52,49 +52,6 @@ describe('safe storage', () => {
     expect(prefs.readStored('barbie:motion', 'system')).toBe('system');
     expect(() => prefs.writeStored('barbie:motion', 'on')).not.toThrow();
     expect(prefs.readStored('barbie:motion', 'system')).toBe('on');
-  });
-});
-
-describe('sound preference persistence', () => {
-  it('defaults to off when nothing is stored', async () => {
-    const prefs = await freshPrefs();
-    expect(prefs.readStored(prefs.PREF_KEYS.sound, 'off')).toBe('off');
-  });
-
-  it('persists both states under the shared key', async () => {
-    const prefs = await freshPrefs();
-
-    prefs.setSoundEnabled(true);
-    expect(localStorage.getItem('barbie:sound')).toBe('on');
-
-    prefs.setSoundEnabled(false);
-    expect(localStorage.getItem('barbie:sound')).toBe('off');
-  });
-
-  it('survives a reload (fresh module reads the stored value)', async () => {
-    const first = await freshPrefs();
-    first.setSoundEnabled(true);
-
-    const second = await freshPrefs();
-    expect(second.readStored(second.PREF_KEYS.sound, 'off')).toBe('on');
-  });
-
-  it('still round-trips through the memory shim when storage is blocked', async () => {
-    vi.stubGlobal('localStorage', {
-      getItem() {
-        throw new Error('blocked');
-      },
-      setItem() {
-        throw new Error('blocked');
-      },
-      removeItem() {
-        throw new Error('blocked');
-      },
-    });
-    const prefs = await freshPrefs();
-
-    prefs.setSoundEnabled(true);
-    expect(prefs.readStored(prefs.PREF_KEYS.sound, 'off')).toBe('on');
   });
 });
 

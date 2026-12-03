@@ -3,7 +3,7 @@
 Two layers keep the archive honest: an automated Vitest suite for pure logic,
 and a short manual pass for everything that needs a real browser. Stage 1's
 headless-Chromium audits (recorded in `progress.md`) are the third layer —
-they are run on demand when entrance, page-turn or reading behaviour changes.
+they are run on demand when entrance, page-curl or reading behaviour changes.
 
 ---
 
@@ -13,7 +13,7 @@ Dev-only dependencies: `vitest` + `jsdom`. Config: `frontend/vitest.config.ts`
 (separate from `vite.config.ts`, so the production build never loads the
 runner). CI runs `npm test` between lint and build.
 
-**183 tests across 10 files.**
+**168 tests across 9 files.**
 
 ### `src/content/validate.test.ts` — content model validation
 
@@ -147,22 +147,8 @@ runner). CI runs `npm test` between lint and build.
 
 - [x] `getStorage` resolves `localStorage`, `null` when blocked or missing
 - [x] Blocked storage → in-memory shim still round-trips reads/writes
-- [x] Sound preference defaults to `off`; both states persisted under
-  `barbie:sound`; value survives a module reload
 - [x] Writes still round-trip through the memory shim when storage is blocked
 - [x] Text size clamped to `[0.8, 2]` on the way to storage
-
-### `src/lib/sound.test.ts` — sound preference and AudioContext lifecycle
-
-- [x] `SoundManager` defaults to disabled; honours a stored `on`
-- [x] `setEnabled` persists both states; next construction reads them back
-- [x] `persistSoundPreference` is the single write path
-- [x] **No `AudioContext` is ever constructed while disabled**
-- [x] Context constructed exactly once, on the first gesture, then reused
-- [x] Disabled again → no further constructions, effects stay silent
-- [x] All six effects play without throwing when Web Audio is available
-- [x] No Web Audio (jsdom) → silent no-op, never throws
-- [x] `AudioContext` constructor throwing → manager stays enabled, still silent
 
 ---
 
@@ -176,14 +162,17 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 - [ ] **Enter without animation** always reachable (including short viewports)
 - [ ] Escape closes; focus is trapped while open, handed to `#main-content` after
 - [ ] Footer **Enter again** replays in place and re-sets `barbie:entered`
-- [ ] Reduced motion: crossfade instead of hinges; skip still works
+- [ ] Reduced motion: crossfade instead of the WebGL sheet; skip still works
 
 ### Shell and navigation
 
 - [ ] Room chrome shows brand + current room; index overlay opens with
   `aria-modal`, marks `aria-current`, closes on Escape and on navigation
-- [ ] Page turns: peel click, Arrow/PageUp/PageDown, pointer drag (commit and
-  cancel), browser back/forward direction, multi-leaf jump from the index
+- [ ] Page curl: prev/next arrows, Arrow/PageUp/PageDown, sideways swipe
+  (commit and cancel), browser back/forward direction; canvas mounts for the
+  turn, `body[data-turning]` locks input while it runs, and the canvas is
+  removed afterwards
+- [ ] Reduced motion (or no WebGL): short crossfade leaf instead of the sheet
 - [ ] Each arrival updates `document.title` and the polite live region —
   including `/exchange/questions`, `/exchange/respond/…` and a missing slug
   (must not say "Page not found" for a real Exchange screen)
@@ -245,11 +234,9 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 
 ### Preferences
 
-- [ ] Sound starts OFF; toggling persists across reload; effects audible only
-  after enabling (user gesture)
 - [ ] Motion toggle writes `html[data-motion]`; OS reduced-motion still respected
   when the in-app setting is `system`
-- [ ] Every footer/chrome control meets 44 px
+- [ ] Every footer/chrome control meets 44 px (index + motion; sound is gone)
 
 ### Content
 
@@ -289,10 +276,11 @@ npm run preview                              # terminal 2
 
 ## 4. Not covered by automation (by design)
 
-- Visual/animation timing (entrance frames, page-turn shading) — headless
+- Visual/animation timing (entrance frames, page-curl shading) — headless
   Chromium audits, recorded in `progress.md`.
-- Web Audio *output* — only the graph lifecycle is asserted; listening is
-  manual (see `docs/AUDIO_CREDITS.md`).
+- WebGL page-curl pixels — `page.screenshot` of a non-preserved drawing buffer
+  reads black in headless Chromium; verify by lifecycle (canvas mounts, turns,
+  unmounts) plus a production capture of `.shell` (must be fully styled).
 - Real screen-reader announcements — spot-check with a live SR when chrome
   copy changes.
 - The Exchange API server itself — exercised by the curl flow in §3 rather

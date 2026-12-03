@@ -1,0 +1,112 @@
+import { getFontEmbedCSS, toCanvas } from 'html-to-image';
+
+/* ---------------------------------------------------------------------------
+   DOM capture for the page-curl sheet.
+
+   The whole `.shell` (chrome + room + colophon) is rasterised to a canvas
+   that the WebGL curl then bends. Two details make the snapshot faithful:
+
+   * scroll offsets — `cloneNode` keeps the layout but not `scrollTop`, and
+     html-to-image serialises to a string, so JS state would be lost anyway.
+     Every scrolled subtree in the clone gets a paint-only `translateY` on its
+     children to reproduce what the reader sees;
+   * fonts — the woff2 faces are fetched and base64-inlined once per session
+     and passed back in as `fontEmbedCSS`, so the second capture costs no
+     font work at all.
+
+   The room index overlay (`.toc`) is filtered out: it may still be closing
+   when the turn begins, and the sheet must carry the page beneath it.
+   --------------------------------------------------------------------------- */
+
+let fontEmbedCss: string | null | undefined;
+
+function shellElement(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('.shell');
+}
+
+function excludeNoise(node: Element): boolean {
+  return !node.classList?.contains('toc');
+}
+
+/** Fetch and cache the inlined font CSS once; safe to call repeatedly. */
+export async function warmCaptureFonts(): Promise<void> {
+  if (fontEmbedCss !== undefined) return;
+  const shell = shellElement();
+  if (!shell) {
+    fontEmbedCss = null;
+    return;
+  }
+  try {
+    fontEmbedCss = await getFontEmbedCSS(shell, { filter: excludeNoise });
+  } catch {
+    fontEmbedCss = null;
+  }
+}
+
+/** Copy every scroll offset from the original subtree onto its clone. */
+function compensateScrolls(original: Element, clone: Element): void {
+  const originals: Element[] = [original];
+  const clones: Element[] = [clone];
+
+  for (let i = 0; i < originals.length; i += 1) {
+    const from = originals[i] as HTMLElement;
+    const to = clones[i] as HTMLElement;
+
+    const top = from.scrollTop;
+    const left = from.scrollLeft;
+    if ((top !== 0 || left !== 0) && to.children.length > 0) {
+      for (const child of Array.from(to.children)) {
+        const el = child as HTMLElement;
+        const shift = `translate(${-left}px, ${-top}px)`;
+        el.style.transform = el.style.transform ? `${shift} ${el.style.transform}` : shift;
+      }
+    }
+
+    const fromChildren = from.children;
+    const toChildren = to.children;
+    for (let j = 0; j < fromChildren.length; j += 1) {
+      originals.push(fromChildren[j]);
+      clones.push(toChildren[j]);
+    }
+  }
+}
+
+/** Rasterise the live shell (or a faithful clone of it) to a canvas. */
+export async function captureShell(): Promise<HTMLCanvasElement> {
+  const shell = shellElement();
+  if (!shell) throw new Error('page-curl: no .shell to capture');
+
+  /* The clone must be in the document while html-to-image walks it:
+     `getComputedStyle` on a detached node returns empty values, which
+     would rasterise the shell with no styles at all. It sits off-screen
+     and hidden so nothing flashes. */
+  const clone = shell.cloneNode(true) as HTMLElement;
+  const width = shell.clientWidth;
+  const height = shell.clientHeight;
+  clone.style.position = 'fixed';
+  clone.style.left = '0';
+  clone.style.top = '0';
+  clone.style.width = `${width}px`;
+  clone.style.height = `${height}px`;
+  clone.style.visibility = 'hidden';
+  clone.style.pointerEvents = 'none';
+  clone.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(clone);
+
+  try {
+    compensateScrolls(shell, clone);
+    await warmCaptureFonts();
+
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    return await toCanvas(clone, {
+      backgroundColor: '#000000',
+      filter: excludeNoise,
+      fontEmbedCSS: fontEmbedCss ?? undefined,
+      pixelRatio,
+      width,
+      height,
+    });
+  } finally {
+    clone.remove();
+  }
+}

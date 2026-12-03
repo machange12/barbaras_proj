@@ -9,16 +9,26 @@ export function has3dSupport(): boolean {
   }
 }
 
-export function hasWebAudio(): boolean {
-  if (typeof window === 'undefined') return false;
-  const w = window as unknown as { AudioContext?: unknown; webkitAudioContext?: unknown };
-  return Boolean(w.AudioContext ?? w.webkitAudioContext);
-}
-
 export function hasCanvas(): boolean {
   if (typeof document === 'undefined') return false;
   try {
     return Boolean(document.createElement('canvas').getContext);
+  } catch {
+    return false;
+  }
+}
+
+/** Feature detection for the WebGL page-curl sheet. */
+export function hasWebGL(): boolean {
+  if (typeof document === 'undefined') return false;
+  try {
+    const canvas = document.createElement('canvas');
+    const gl =
+      (canvas.getContext('webgl') as WebGLRenderingContext | null) ??
+      (canvas.getContext('experimental-webgl') as WebGLRenderingContext | null);
+    if (!gl) return false;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
   } catch {
     return false;
   }

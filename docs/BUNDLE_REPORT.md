@@ -121,6 +121,38 @@ restores it, `RoomScaffold` rooms reveal their content, the entrance and its
 skip path are unaffected, the `Reveal` chunk is 0.68 kB, and no framer-motion
 asset is ever requested.
 
+## Update — WebGL page curl (2026-12-03)
+
+The CSS 3D page-turn engine was replaced by a full-screen WebGL curl. The
+sheet geometry and lighting live in a lazy `curl-*.js` chunk (html-to-image +
+GLSL); sound was removed entirely (`sound.ts` and its tests are gone).
+
+| Measure | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Entry JS | 324.47 kB / 101.97 kB gz | 324.47 kB / 101.98 kB gz | ~0 (engine left the entry) |
+| `curl-*.js` (first turn only) | — | **22.68 kB / 8.69 kB gz** | new lazy chunk |
+| Whole site, JS only | 572.35 kB / 184.10 kB gz | **587.37 kB / 189.06 kB gz** | +15.02 / +4.96 kB |
+| First paint (entry JS + CSS) | 445.58 kB / 124.89 kB gz | 435.43 kB / 122.00 kB gz | −10.15 / −2.89 kB |
+| Stylesheet | 113.32 kB / 20.64 kB gz | 110.95 kB / 20.02 kB gz | −2.37 kB (peel CSS gone) |
+
+Notes:
+
+- First paint *shrank*: the peel/slice/cast CSS was deleted and the old
+  page-turn module left the entry; the curl module only loads on the first
+  room-to-room turn (`import('./curl')` in `PageTurnStage`).
+- Whole-site JS grew by ~15 kB raw for `html-to-image` + the renderer — paid
+  only if the reader actually turns a page.
+- 32 JS chunks + 1 CSS file in the current build.
+
+Verified in headless Chromium against `vite preview`: **24/24 curl audit
+checks pass, zero console/page errors** — canvas mounts with
+`body[data-turning=1]`, title/chrome follow the stage, canvas unmounts and
+the flag clears, ArrowRight and browser-back turn, reduced motion takes the
+crossfade with no canvas, mobile has no overflow, and the sound control is
+gone. A production capture of `.shell` through the app's own `prepareCurl`
+rasterises fully styled (the detached-clone / `getComputedStyle` pitfall is
+fixed by mounting the clone off-screen for the capture).
+
 ## Open items
 
 - **The content catalogue rides in the entry** for synchronous titles. When the

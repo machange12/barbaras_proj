@@ -1,16 +1,14 @@
-import { List, Volume2, VolumeX, Waves } from 'lucide-react';
+import { List, Waves } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Room } from '../../content/rooms';
-import { toggleReducedMotion, usePrefs, useReducedMotionPref } from '../../lib/prefs';
-import { sound } from '../../lib/sound';
+import { toggleReducedMotion, useReducedMotionPref } from '../../lib/prefs';
 import { Seal } from '../ui/Seal';
 
 /**
- * Room chrome: brand, the room you are standing in, and the three persistent
- * controls the brief asks for — room index, sound, motion.
+ * Room chrome: brand, the room you are standing in, and the two persistent
+ * controls the brief asks for — room index and motion.
  */
 export function RoomChrome({ room, onIndex }: { room: Room | undefined; onIndex: () => void }) {
-  const prefs = usePrefs();
   const reduced = useReducedMotionPref();
 
   return (
@@ -34,21 +32,6 @@ export function RoomChrome({ room, onIndex }: { room: Room | undefined; onIndex:
         >
           <List aria-hidden="true" size={14} strokeWidth={1.5} />
           <span className="chrome__btn-label">Index</span>
-        </button>
-
-        <button
-          aria-label={prefs.sound ? 'Turn sound off' : 'Turn sound on'}
-          aria-pressed={prefs.sound}
-          className="chrome__btn"
-          onClick={() => sound.setEnabled(!prefs.sound)}
-          type="button"
-        >
-          {prefs.sound ? (
-            <Volume2 aria-hidden="true" size={14} strokeWidth={1.5} />
-          ) : (
-            <VolumeX aria-hidden="true" size={14} strokeWidth={1.5} />
-          )}
-          <span className="chrome__btn-label">Sound</span>
         </button>
 
         <button
