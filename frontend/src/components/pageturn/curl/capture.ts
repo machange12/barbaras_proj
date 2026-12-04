@@ -78,8 +78,10 @@ export async function captureShell(): Promise<HTMLCanvasElement> {
 
   /* The clone must be in the document while html-to-image walks it:
      `getComputedStyle` on a detached node returns empty values, which
-     would rasterise the shell with no styles at all. It sits off-screen
-     and hidden so nothing flashes. */
+     would rasterise the shell with no styles at all. Park it behind the
+     live shell with `z-index: -1` — `visibility: hidden` and off-screen
+     `left` both serialise into the SVG foreignObject and blank the
+     raster in Chromium. Nothing flashes because the live shell is opaque. */
   const clone = shell.cloneNode(true) as HTMLElement;
   const width = shell.clientWidth;
   const height = shell.clientHeight;
@@ -88,7 +90,7 @@ export async function captureShell(): Promise<HTMLCanvasElement> {
   clone.style.top = '0';
   clone.style.width = `${width}px`;
   clone.style.height = `${height}px`;
-  clone.style.visibility = 'hidden';
+  clone.style.zIndex = '-1';
   clone.style.pointerEvents = 'none';
   clone.setAttribute('aria-hidden', 'true');
   document.body.appendChild(clone);

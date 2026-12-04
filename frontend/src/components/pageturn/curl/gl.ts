@@ -1,18 +1,21 @@
 /* ---------------------------------------------------------------------------
-   WebGL page-curl renderer.
+   WebGL page-curl renderer — ebook-reader style peel.
 
    One full-viewport canvas, two draw calls:
 
-   * the incoming room, drawn flat as an exact screen rect, with the soft
-     shadow the turning sheet casts onto it;
-   * the outgoing sheet as a subdivided grid whose vertex shader bends the
-     paper around a cylinder that travels across the page — flat ahead of
-     the tangent line, wrapped behind it. The fragment shader lights the
-     front with the room's own pixels and paints the backside as warm paper
-     with a sheen, choosing the side from the surface normal.
+   * the incoming room as an exact screen rect, with the soft shadow the
+     airborne sheet casts across it;
+   * the outgoing sheet as a dense grid whose vertex shader performs a
+     genuine peel: a fold front travels across the page (right→left for a
+     forward turn), the paper ahead of the front stays flat, the paper
+     within one band wraps around a cylinder (so the free edge lifts, the
+     fold reads as a curved crease, and the reverse side turns toward the
+     viewer), and paper past the band lies flipped on the far side showing
+     its back. The fold front bows so the centre of the page leads — the
+     crease is an arc, not a straight hinge.
 
-   Everything is plain WebGL 1 so it runs anywhere; the context is created
-   once per turn and released with `loseContext` when the turn ends.
+   Plain WebGL 1; context created once per turn and released with
+   `loseContext` when the turn ends.
    --------------------------------------------------------------------------- */
 
 const QUAD_VS = `
@@ -27,36 +30,68 @@ void main() {
 }
 `;
 
+/* Paper space: aPaper = (s, t), s∈[0,1] across the sheet, t∈[0,1] down.
+   u = s for a forward turn (free edge at s=1), u = 1-s backward (free edge
+   at s=0) so both directions share one peel model in u-space. World x is
+   mirrored back for dir < 0. */
 const SHEET_VS = `
 attribute vec2 aPaper;
 uniform mat4 uMvp;
-uniform float uT;
+uniform float uPeel;
+uniform float uBulge;
 uniform float uR;
 uniform float uDir;
 uniform vec2 uPage;
 varying vec2 vUv;
 varying vec3 vNormal;
 varying vec3 vWorld;
-varying float vFlat;
+varying float vLanded;
+
+const float PI = 3.14159265;
 
 void main() {
   float s = aPaper.x;
   float t = aPaper.y;
-  float m = uDir > 0.0 ? s : 1.0 - s;
-  float tangent = uDir > 0.0 ? uT : 1.0 - uT;
+  float u = uDir > 0.0 ? s : 1.0 - s;
 
+  /* Fold front bows: centre of the page peels slightly earlier than the
+     head/tail edges. Zero when the peel has not started (uPeel≈1). */
+  float shape = 1.0 - (2.0 * t - 1.0) * (2.0 * t - 1.0);
+  float startGate = clamp(1.0 - uPeel, 0.0, 1.0);
+  float peel = uPeel - uBulge * shape * startGate;
+
+  float maxArc = PI * uR;
+  float arc = u - peel;
   vec3 p;
   vec3 n;
-  float isFlat;
-  if (m <= tangent) {
-    p = vec3(m, t, 0.0);
+
+  if (u <= peel) {
+    /* Still lying flat, front face up — has not reached the fold. */
+    p = vec3(u, t, 0.0);
     n = vec3(0.0, 0.0, 1.0);
-    isFlat = 1.0;
+  } else if (arc <= maxArc) {
+    /* On the cylinder: the paper continues rightward off the fold (the
+       tangent matches the flat sheet — no crease), rises over the arch,
+       and rolls past vertical so the reverse side faces the viewer near
+       the end of the band. */
+    float phi = arc / uR;
+    float peelT = peel;
+    /* d/dt [1 - (2t-1)^2] = -4*(2t-1). */
+    float dPeel = -uBulge * (-4.0 * (2.0 * t - 1.0)) * startGate;
+
+    p = vec3(peelT + uR * sin(phi), t, uR * (1.0 - cos(phi)));
+
+    /* Analytic normal from ∂p/∂u × ∂p/∂t so the front face (outgoing
+       artwork) stays camera-facing until the wrap turns past vertical. */
+    vec3 du = vec3(cos(phi), 0.0, sin(phi));
+    vec3 dt = vec3(dPeel * (1.0 - cos(phi)), 1.0, -dPeel * sin(phi));
+    n = normalize(cross(du, dt));
   } else {
-    float phi = (m - tangent) / uR;
-    p = vec3(tangent - uR * sin(phi), t, uR * (1.0 - cos(phi)));
-    n = normalize(vec3(tangent - p.x, 0.0, uR - p.z));
-    isFlat = 0.0;
+    /* Past a half-turn: lying flipped, reverse side up, sliding left. */
+    float extra = arc - maxArc;
+    float peelT = peel;
+    p = vec3(peelT - extra, t, 2.0 * uR);
+    n = vec3(0.0, 0.0, -1.0);
   }
 
   float x = (p.x - 0.5) * uPage.x;
@@ -70,7 +105,9 @@ void main() {
   vec3 world = vec3(x, y, z);
   vWorld = world;
   vNormal = n;
-  vFlat = isFlat;
+  /* Lands onto the flipped half-turn near arc = maxArc; used to fade the
+     cast shadow out instead of a hard per-vertex branch. */
+  vLanded = smoothstep(maxArc - 0.04, maxArc, arc);
   vUv = vec2(s, t);
   gl_Position = uMvp * vec4(world, 1.0);
 }
@@ -81,7 +118,7 @@ precision highp float;
 varying vec2 vUv;
 varying vec3 vNormal;
 varying vec3 vWorld;
-varying float vFlat;
+varying float vLanded;
 uniform sampler2D uTex;
 uniform vec3 uLight;
 uniform float uEx;
@@ -90,9 +127,13 @@ uniform float uW;
 
 float shadowAt(float wx) {
   float ahead = (wx - uEx) * uDir;
-  float soft = ahead > 0.0 ? 0.5 * exp(-ahead / (0.22 * uW)) : 0.0;
+  /* Ease the cast-shadow onset across the contact line — a hard
+     ahead>0 gate steps shadowAt by 0.13 and draws a vertical seam
+     down the page at uEx. */
+  float soft = 0.55 * smoothstep(0.0, 0.05 * uW, ahead)
+    * exp(-max(ahead, 0.0) / (0.28 * uW));
   float near = abs(wx - uEx);
-  return max(soft, 0.38 * exp(-near / (0.07 * uW)));
+  return max(soft, 0.42 * exp(-near / (0.10 * uW)));
 }
 
 void main() {
@@ -102,14 +143,26 @@ void main() {
   vec3 lit = front ? n : -n;
   float lam = max(dot(lit, uLight), 0.0);
   vec3 col;
+
   if (front) {
-    col = tex.rgb * (0.72 + 0.44 * lam);
-    if (vFlat > 0.5) col *= 1.0 - shadowAt(vWorld.x);
+    col = tex.rgb * (0.78 + 0.38 * lam);
+    /* 1 while the sheet lies on the page (z ≈ 0), easing to 0 as it lifts
+       over the fold — keeps the cast shadow and trough AO continuous
+       across the flat/band seam instead of per-vertex branches. */
+    float grounded = 1.0 - smoothstep(0.0, 0.08 * uW, vWorld.z);
+    col *= mix(0.92 + 0.08 * lam, 1.0, grounded);
+    col *= 1.0 - shadowAt(vWorld.x) * grounded;
   } else {
-    vec3 back = vec3(0.94, 0.905, 0.82) * (0.66 + 0.42 * lam);
-    float spec = pow(max(dot(reflect(-uLight, lit), vec3(0.0, 0.0, 1.0)), 0.0), 30.0);
-    back += vec3(1.0, 0.98, 0.92) * spec * 0.5;
-    back = mix(back, tex.rgb, 0.06);
+    /* Reverse of the sheet: warm paper, slight show-through of the front. */
+    vec3 back = vec3(0.93, 0.89, 0.80) * (0.70 + 0.36 * lam);
+    float spec = pow(max(dot(reflect(-uLight, lit), vec3(0.0, 0.0, 1.0)), 0.0), 28.0);
+    back += vec3(1.0, 0.98, 0.93) * spec * 0.45;
+    back = mix(back, tex.rgb, 0.07);
+    /* Soft AO where the sheet meets the page below. */
+    back *= 0.88 + 0.12 * lam;
+    /* Landed region still receives the cast shadow from the fold; vLanded
+       eases it in over the last stretch of the band. */
+    back *= 1.0 - shadowAt(vWorld.x) * 0.55 * vLanded;
     col = back;
   }
   gl_FragColor = vec4(col, 1.0);
@@ -128,17 +181,21 @@ uniform float uW;
 void main() {
   vec4 tex = texture2D(uTex, vUv);
   float ahead = (vWx - uEx) * uDir;
-  float soft = ahead > 0.0 ? 0.5 * exp(-ahead / (0.22 * uW)) : 0.0;
+  float soft = 0.55 * smoothstep(0.0, 0.05 * uW, ahead)
+    * exp(-max(ahead, 0.0) / (0.28 * uW));
   float near = abs(vWx - uEx);
-  float shadow = max(soft, 0.38 * exp(-near / (0.07 * uW)));
-  gl_FragColor = vec4(tex.rgb * (1.0 - shadow * 0.85), 1.0);
+  float shadow = max(soft, 0.42 * exp(-near / (0.10 * uW)));
+  gl_FragColor = vec4(tex.rgb * (1.0 - shadow * 0.88), 1.0);
 }
 `;
 
-const COLUMNS = 160;
-const ROWS = 2;
+const COLUMNS = 180;
+const ROWS = 180;
 const FOVY = (36 * Math.PI) / 180;
 const CAMERA_DIST = 1;
+
+/** Peel band half-width in paper units (controls curl tightness). */
+const BULGE = 0.14;
 
 export type CurlRenderer = {
   render(progress: number): void;
@@ -259,12 +316,10 @@ export function createCurlRenderer(
     return null;
   }
 
-  /* Full-screen quad for the incoming room. */
   const quadBuffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
-  /* The sheet: (COLUMNS + 1) × (ROWS + 1) paper-space vertices. */
   const positions = new Float32Array((COLUMNS + 1) * (ROWS + 1) * 2);
   let cursor = 0;
   for (let row = 0; row <= ROWS; row += 1) {
@@ -316,7 +371,8 @@ export function createCurlRenderer(
   const sheetLoc = {
     aPaper: gl.getAttribLocation(sheetProgram, 'aPaper'),
     uMvp: gl.getUniformLocation(sheetProgram, 'uMvp'),
-    uT: gl.getUniformLocation(sheetProgram, 'uT'),
+    uPeel: gl.getUniformLocation(sheetProgram, 'uPeel'),
+    uBulge: gl.getUniformLocation(sheetProgram, 'uBulge'),
     uR: gl.getUniformLocation(sheetProgram, 'uR'),
     uDir: gl.getUniformLocation(sheetProgram, 'uDir'),
     uPage: gl.getUniformLocation(sheetProgram, 'uPage'),
@@ -328,12 +384,14 @@ export function createCurlRenderer(
 
   let worldW = 1;
   let worldH = 1;
-  let radius = 0.1;
+  /** Cylinder radius in paper-x units — sized so one half-turn spans a
+      believable curl band (~0.32 of the page width → R ≈ 0.20). */
+  let radius = 0.2;
   let hasOutgoing = false;
   let hasIncoming = false;
   let mvp = perspective(FOVY, 1, 0.1, 10);
 
-  const light = new Float32Array([-0.4, 0.65, 0.66]);
+  const light = new Float32Array([-0.35, 0.55, 0.76]);
   {
     const len = Math.hypot(light[0], light[1], light[2]);
     light[0] /= len;
@@ -343,7 +401,6 @@ export function createCurlRenderer(
 
   const resize = (): void => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    /* Measure the shell, not the window: it owns the dynamic viewport. */
     const shell = document.querySelector<HTMLElement>('.shell');
     const cssW = Math.max(1, shell?.clientWidth || window.innerWidth);
     const cssH = Math.max(1, shell?.clientHeight || window.innerHeight);
@@ -359,27 +416,34 @@ export function createCurlRenderer(
     worldH = 2 * Math.tan(FOVY / 2) * CAMERA_DIST;
     worldW = worldH * aspect;
     mvp = multiply(perspective(FOVY, aspect, 0.1, 10), viewMatrix());
-    /* The roll is sized against the short edge so it reads the same on a
-       phone and on a desktop. */
-    radius = (0.11 * Math.min(cssW, cssH)) / cssW;
+    /* Radius in paper-x units: a half-turn (πR) should read as a soft
+       curl roughly a third of the short edge, scaled to page width. */
+    const shortOverW = Math.min(cssW, cssH) / cssW;
+    radius = 0.20 * shortOverW + 0.08;
   };
 
   resize();
 
   const render = (progress: number): void => {
     const p = Math.min(1, Math.max(0, progress));
-    const tangent = 1 - p * (1.25 + radius);
-    const edgeM = tangent + radius;
+    /* Peel front travels from just off the free edge (1) past the spine
+       (0) and a little beyond so the sheet fully departs. The fold's
+       contact line sits at peel; screen-space shadow follows it. */
+    const peel = 1.05 - p * 1.35;
+    const bulge = BULGE;
+    /* Contact line for shadows: centre of the bow at t=0.5 → peel (shape=1
+       at centre, so centre is furthest along). Use centre peel for the
+       floor shadow so the dark band tracks the visible crease. */
+    const peelCenter = peel - bulge * clamp01(1 - peel);
+    const edgeM = peelCenter;
     const edgeX = (dir > 0 ? edgeM - 0.5 : 0.5 - edgeM) * worldW;
 
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
 
-    /* Incoming room, flat, with the sheet's shadow across it — only once
-       the new room has been rasterised. Before that the outgoing sheet
-       alone covers the viewport so the handoff from live DOM is seamless. */
     if (hasIncoming) {
       gl.useProgram(floorProgram);
       gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
@@ -395,17 +459,18 @@ export function createCurlRenderer(
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
-    /* Outgoing sheet, bent around the travelling cylinder. */
     if (!hasOutgoing) return;
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
     gl.useProgram(sheetProgram);
     gl.bindBuffer(gl.ARRAY_BUFFER, sheetBuffer);
     gl.enableVertexAttribArray(sheetLoc.aPaper);
     gl.vertexAttribPointer(sheetLoc.aPaper, 2, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
     gl.uniformMatrix4fv(sheetLoc.uMvp, false, mvp);
-    gl.uniform1f(sheetLoc.uT, tangent);
+    gl.uniform1f(sheetLoc.uPeel, peel);
+    gl.uniform1f(sheetLoc.uBulge, bulge);
     gl.uniform1f(sheetLoc.uR, radius);
     gl.uniform1f(sheetLoc.uDir, dir);
     gl.uniform2f(sheetLoc.uPage, worldW, worldH);
@@ -433,4 +498,8 @@ export function createCurlRenderer(
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
+}
+
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
 }

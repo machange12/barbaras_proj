@@ -484,6 +484,39 @@
 
 ---
 
+### Stage 4 follow-up — Ebook peel rework and shading fixes (2026-12-04)
+
+- [x] **Peel geometry reworked** in `curl/gl.ts`: the fold band now wraps
+  with the plus model (`peel + R*sin(phi)`, analytic `du`/`dt` normals) so
+  the front face stays camera-facing and text is no longer mirrored; a
+  `BULGE = 0.14` bow lets the page centre peel ahead of head/tail edges;
+  mesh raised to 180×180 (32 761 verts, Uint16-safe) for smooth
+  silhouettes.
+- [x] **Crease staircase fixed** — the visible stair-step at the fold was
+  per-vertex shading branches (`vFlat`/`vBand`/`vBack` gates in
+  `SHADE_FS`), not a depth fight (the floor draws with `DEPTH_TEST` off, so
+  no z-buffer conflict; `polygonOffset` not needed). Replaced with
+  continuous terms: front faces use `grounded = 1 - smoothstep(0, 0.08·uW,
+  vWorld.z)` to ease cast shadow and trough AO across the flat/band seam;
+  the landed half-turn fades its shadow via a `vLanded` varying instead of
+  a hard branch. Per-vertex `vFlat`/`vBack`/`vBand` varyings removed.
+- [x] **Shadow contact-line seam fixed** — `shadowAt`'s hard `ahead > 0`
+  gate stepped brightness by 0.13 at `uEx` and drew a vertical line down
+  the page; both `SHADE_FS` and `FLOOR_FS` now ease the onset with
+  `smoothstep(0, 0.05·uW, ahead)`. Verified: seam delta −58 → ≤−3.
+- [x] **Audit scaffolding stripped** — `__curl` window hook, `debugState`,
+  `preserveDrawingBuffer: true`, `audit-tmp.mjs`/`dbg-tmp.mjs`/
+  `dot-tmp.mjs`, and the `playwright` devDependency are all gone; `index.ts`
+  and `package.json` are back to their pre-audit state.
+- [x] **Verification**: frozen-frame visual audit at p = 0.1/0.25/0.4/
+  0.55/0.7/0.85, desktop 1280×800 + mobile 390×844 — staircase, seam and
+  mirroring all clear; remaining artefacts confirmed benign (centre dot and
+  y≈322 rule are page content; back-face hairline is the intentional 7 %
+  show-through of the hero `<hr>`). `npx tsc -b`, `npm run lint`, `npm test`
+  **168/168**, `npm run build` green.
+
+---
+
 ## Remaining Work
 
 - [ ] **Publish real content.** Every array under `src/content/entries/` is
@@ -583,3 +616,4 @@ for the author's own words.
 | 2026-12-01 | Protected-room and About copy left as labelled placeholders for the author | Approved |
 | 2026-12-02 | framer-motion removed; `Reveal` is CSS + IntersectionObserver (audit Q6/R4, decided with numbers) | Done |
 | 2026-12-03 | Page-turn is a full-screen WebGL curl (lazy chunk); sound removed entirely | Done |
+| 2026-12-04 | Curl shading uses continuous grounded/vLanded terms; no polygonOffset (floor has no depth writes) | Done |

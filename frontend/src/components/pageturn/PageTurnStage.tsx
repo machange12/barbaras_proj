@@ -83,6 +83,27 @@ function nextFrames(count: number): Promise<void> {
   });
 }
 
+/**
+ * Wait until the swapped-in room has actually rendered — not the Suspense
+ * fallback (`Setting the page…`). The curl's floor capture must rasterise the
+ * real room; capturing the fallback would freeze a blank sheet into the turn.
+ * Resolves as soon as the pending sheet is gone, or after `timeoutMs`.
+ */
+function waitUntilRoomReady(timeoutMs = 2500): Promise<void> {
+  return new Promise((resolve) => {
+    const started = performance.now();
+    const tick = () => {
+      const pending = document.querySelector('.pt__layer--under .pt__loading');
+      if (!pending || performance.now() - started > timeoutMs) {
+        resolve();
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
 export function PageTurnStage({
   children,
   onDisplayPath,
@@ -248,6 +269,9 @@ export function PageTurnStage({
            which still shows the old one pixel for pixel. */
         setView(pending.adopted);
         await nextFrames(FRAMES_BEFORE_SWAP);
+        /* The room may still be a suspended chunk: wait for real content
+           before rasterising the floor, or the turn reveals a blank sheet. */
+        await waitUntilRoomReady();
         if (cancelled || pendingRef.current !== pending) {
           session.abort();
           session.destroy();
