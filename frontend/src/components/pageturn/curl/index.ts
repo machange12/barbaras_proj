@@ -1,4 +1,4 @@
-import { easePage } from '../../../lib/easing';
+import { easePage, type EasingFunction } from '../../../lib/easing';
 import { captureShell, warmCaptureFonts } from './capture';
 import { createCurlRenderer, type CurlRenderer } from './gl';
 
@@ -9,7 +9,8 @@ import { createCurlRenderer, type CurlRenderer } from './gl';
      prepareCurl       rasterise the outgoing shell, spin up WebGL, paint frame 0
      mount             push the canvas over the live page (visually identical)
      captureIncoming   rasterise the shell again — now showing the new room
-     animate           ease 0 → 1, then resolve
+     animate           ease 0 → 1, then resolve          (automatic turns)
+     render/settle     drive the sheet by hand            (drag gestures)
      destroy           remove the canvas, release the GL context
 
    Everything here lives in a lazy chunk; the caller falls back to a plain
@@ -22,6 +23,12 @@ export type CurlSession = {
   mount(): void;
   captureIncoming(): Promise<boolean>;
   animate(durationMs: number): Promise<void>;
+  /** Paint the sheet at an exact progress. No-ops until the floor is captured. */
+  render(progress: number): void;
+  /** Ease the sheet from wherever it is to `to`, then resolve. */
+  settle(to: 0 | 1, durationMs: number, easing: EasingFunction): Promise<void>;
+  /** Current sheet progress, even while the floor is still pending. */
+  progress(): number;
   abort(): void;
   destroy(): void;
 };
@@ -53,8 +60,15 @@ export async function prepareCurl(dir: 1 | -1): Promise<CurlSession | null> {
 
   let mounted = false;
   let aborted = false;
+  let ready = false;
+  let current = 0;
   let frame = 0;
   let onResize: (() => void) | null = null;
+
+  const paint = (progress: number) => {
+    current = progress;
+    if (ready) renderer?.render(progress);
+  };
 
   const session: CurlSession = {
     mount() {
@@ -74,6 +88,8 @@ export async function prepareCurl(dir: 1 | -1): Promise<CurlSession | null> {
         const incoming = await captureShell();
         if (aborted) return false;
         renderer?.setIncoming(incoming);
+        ready = true;
+        current = 0;
         renderer?.render(0);
         return true;
       } catch {
@@ -87,6 +103,8 @@ export async function prepareCurl(dir: 1 | -1): Promise<CurlSession | null> {
           resolve();
           return;
         }
+        cancelAnimationFrame(frame);
+        const from = current;
         const startedAt = performance.now();
         const step = (now: number) => {
           if (aborted) {
@@ -94,15 +112,58 @@ export async function prepareCurl(dir: 1 | -1): Promise<CurlSession | null> {
             return;
           }
           const t = Math.min(1, (now - startedAt) / Math.max(1, durationMs));
-          renderer?.render(easePage(t));
+          paint(from + (1 - from) * easePage(t));
           if (t < 1) {
             frame = requestAnimationFrame(step);
             return;
           }
+          paint(1);
           resolve();
         };
         frame = requestAnimationFrame(step);
       });
+    },
+
+    render(progress) {
+      if (aborted) return;
+      cancelAnimationFrame(frame);
+      paint(Math.min(1, Math.max(0, progress)));
+    },
+
+    settle(to, durationMs, easing) {
+      return new Promise<void>((resolve) => {
+        if (aborted || !mounted) {
+          resolve();
+          return;
+        }
+        cancelAnimationFrame(frame);
+        const from = current;
+        if (from === to || durationMs <= 0) {
+          paint(to);
+          resolve();
+          return;
+        }
+        const startedAt = performance.now();
+        const step = (now: number) => {
+          if (aborted) {
+            resolve();
+            return;
+          }
+          const t = Math.min(1, (now - startedAt) / Math.max(1, durationMs));
+          paint(from + (to - from) * easing(t));
+          if (t < 1) {
+            frame = requestAnimationFrame(step);
+            return;
+          }
+          paint(to);
+          resolve();
+        };
+        frame = requestAnimationFrame(step);
+      });
+    },
+
+    progress() {
+      return current;
     },
 
     abort() {
