@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "titles": "node scripts/generate-titles.ts",
+    "new-entry": "node scripts/new-entry.ts",
+    "build": "node scripts/generate-titles.ts && tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -1,3 +1,4 @@
+import { isOwnerUnlocked } from '../lib/owner';
 import type { ContentType, RoomId } from './types';
 
 export type { RoomId } from './types';
@@ -7,9 +8,11 @@ export type { RoomId } from './types';
  * route and alias, and the catalogue binding for each room (which content
  * types it holds and which component renders it).
  *
- * The seven protected names are exact and must not be renamed or reinterpreted:
- *   The Foyer · The Study of Self · The Discipline of the Body · The Private
- *   Study · Intellectual Genealogy · The Red Thread · Unfinished Archive
+ * The protected names stay exact — The Foyer · The Study of Self · The
+ * Discipline of the Body · Intellectual Genealogy · The Red Thread · Unfinished
+ * Archive — and the author's own renames are applied on top of them:
+ *   Essays → Articles · The Exchange → Collaborations · The Private Study →
+ *   Members' Library (a standalone destination of its own).
  * Everything else uses plain editorial names.
  *
  * Old routes keep working: every superseded path is listed in `aliases` and
@@ -55,7 +58,7 @@ export type Room = {
   index: number;
   /** short label in chrome + index */
   navLabel: string;
-  /** room name — exact for the seven protected rooms */
+  /** room name — exact for the protected rooms (see the file header) */
   title: string;
   /** kicker line above the room title */
   kicker: string;
@@ -65,6 +68,12 @@ export type Room = {
   accent: string;
   /** ambient decoration layered behind the room's content */
   ornament: RoomOrnament;
+  /** owner-only: kept out of public navigation and the page-turn order
+   *  until the passphrase gate at `/unfinished` has been opened */
+  ownerOnly?: boolean;
+  /** members-only: listed everywhere, but its pieces sit behind the
+   *  members' passphrase gate at its own path */
+  membersOnly?: boolean;
   /** which component renders the room */
   render: RoomRender;
   /** catalogue: the content types this room holds (empty = holds none) */
@@ -97,7 +106,7 @@ export const rooms: readonly Room[] = [
     title: 'The Foyer',
     kicker: 'The entrance hall',
     description: 'The way in: every room of the archive, and what it holds.',
-    accent: '#c9a45f',
+    accent: '#7d5f2c',
     ornament: 'lamplight',
     render: 'foyer',
     contentTypes: [],
@@ -108,15 +117,15 @@ export const rooms: readonly Room[] = [
 
   {
     id: 'essays',
-    path: '/essays',
-    aliases: ['/reading-chamber'],
+    path: '/articles',
+    aliases: ['/reading-chamber', '/essays'],
     index: 1,
-    navLabel: 'Essays',
-    title: 'Essays',
-    kicker: '01 · Essays',
+    navLabel: 'Articles',
+    title: 'Articles',
+    kicker: '01 · Articles',
     description:
-      'Philosophical essays, analytical writing, and criticism. Longer arguments and close readings, kept for slow attention.',
-    accent: '#8fb2e8',
+      'Longer arguments and close readings: philosophical essays, analytical writing and criticism, kept for slow attention.',
+    accent: '#6b1f33',
     ornament: 'lamplight',
     render: 'list',
     contentTypes: ['essay'],
@@ -133,8 +142,8 @@ export const rooms: readonly Room[] = [
     title: 'Notes',
     kicker: '02 · Notes',
     description:
-      'Short observations, fragments, and working thoughts. The smaller records that gather around a larger argument.',
-    accent: '#d9a3ae',
+      'Short observations, fragments, and working thoughts: the smaller records that gather around a larger argument.',
+    accent: '#d1146f',
     ornament: 'window',
     render: 'list',
     contentTypes: ['note'],
@@ -151,8 +160,8 @@ export const rooms: readonly Room[] = [
     title: 'Books',
     kicker: '03 · Books',
     description:
-      'Reading records and book notes. A record of what certain books made thinkable, questionable, or newly difficult.',
-    accent: '#d8b26a',
+      'Reading records and book notes: what certain books made thinkable, questionable, or newly difficult.',
+    accent: '#7d5f2c',
     ornament: 'shelf',
     render: 'shelf',
     contentTypes: ['book'],
@@ -169,7 +178,7 @@ export const rooms: readonly Room[] = [
     kicker: '04 · Collections',
     description:
       'Curated groups of related material: references kept together because they belong in the same conversation.',
-    accent: '#d9a3ae',
+    accent: '#6b1f33',
     ornament: 'glass',
     render: 'cabinet',
     contentTypes: ['collection'],
@@ -186,8 +195,8 @@ export const rooms: readonly Room[] = [
     title: 'Creative Writing',
     kicker: '05 · Creative Writing',
     description:
-      'Stories, imaginative writing, and experiments in form. Fiction and other invented worlds kept alongside the essays.',
-    accent: '#e0475c',
+      'Stories, imaginative writing, and experiments in form, kept alongside the articles.',
+    accent: '#d1146f',
     ornament: 'curtain',
     render: 'list',
     contentTypes: ['creative'],
@@ -206,7 +215,7 @@ export const rooms: readonly Room[] = [
     title: 'The Study of Self',
     kicker: '06 · The Study of Self',
     description: TO_SUPPLY,
-    accent: '#c9a45f',
+    accent: '#6b1f33',
     ornament: 'lamplight',
     render: 'list',
     contentTypes: ['essay', 'note'],
@@ -221,7 +230,7 @@ export const rooms: readonly Room[] = [
     title: 'The Discipline of the Body',
     kicker: '07 · The Discipline of the Body',
     description: TO_SUPPLY,
-    accent: '#8fb2e8',
+    accent: '#7d5f2c',
     ornament: 'window',
     render: 'list',
     contentTypes: ['essay', 'note'],
@@ -229,17 +238,19 @@ export const rooms: readonly Room[] = [
   },
   {
     id: 'private-study',
-    path: '/private-study',
-    aliases: [],
+    path: '/members-library',
+    aliases: ['/private-study'],
     index: 8,
-    navLabel: 'The Private Study',
-    title: 'The Private Study',
-    kicker: '08 · The Private Study',
-    description: TO_SUPPLY,
-    accent: '#d8b26a',
+    navLabel: "Members' Library",
+    title: "Members' Library",
+    kicker: "08 · Members' Library",
+    description:
+      'Exclusive articles, private reflections, and reading materials for members, kept apart from the public rooms.',
+    accent: '#d1146f',
     ornament: 'lamplight',
     render: 'list',
-    contentTypes: ['essay', 'note', 'collection'],
+    contentTypes: ['essay', 'note', 'book'],
+    membersOnly: true,
     ...waiting('This room is waiting for its writing.'),
   },
   {
@@ -252,7 +263,7 @@ export const rooms: readonly Room[] = [
     kicker: '09 · Intellectual Genealogy',
     description:
       'How ideas are related: thinkers, books, concepts and this archive\u2019s own writing, drawn from one relationship record.',
-    accent: '#8fb2e8',
+    accent: '#6b1f33',
     ornament: 'thread',
     render: 'genealogy',
     contentTypes: [],
@@ -268,7 +279,7 @@ export const rooms: readonly Room[] = [
     kicker: '10 · The Red Thread',
     description:
       'The visible line between related works and concepts — the same relationship data, drawn.',
-    accent: '#e0475c',
+    accent: '#d1146f',
     ornament: 'thread',
     render: 'red-thread',
     contentTypes: [],
@@ -277,14 +288,15 @@ export const rooms: readonly Room[] = [
   {
     id: 'unfinished',
     path: '/unfinished',
-    aliases: [],
+    aliases: ['/archive', '/private-archive'],
     index: 11,
     navLabel: 'Unfinished Archive',
     title: 'Unfinished Archive',
     kicker: '11 · Unfinished Archive',
     description: 'Drafts and fragments kept as they are: partial, marked, in progress.',
-    accent: '#e0475c',
+    accent: '#d1146f',
     ornament: 'paper',
+    ownerOnly: true,
     render: 'unfinished',
     contentTypes: ['work-in-progress'],
     emptyTitle: 'Nothing is pinned up yet.',
@@ -302,7 +314,7 @@ export const rooms: readonly Room[] = [
     title: 'Index',
     kicker: '12 · Index',
     description: 'Every concept and theme in the archive, searchable, with what connects to it.',
-    accent: '#c9a45f',
+    accent: '#7d5f2c',
     ornament: 'ledger',
     render: 'index',
     contentTypes: [],
@@ -310,15 +322,15 @@ export const rooms: readonly Room[] = [
   },
   {
     id: 'exchange',
-    path: '/exchange',
-    aliases: [],
+    path: '/collaborations',
+    aliases: ['/exchange'],
     index: 13,
-    navLabel: 'The Exchange',
-    title: 'The Exchange',
-    kicker: '13 · The Exchange',
+    navLabel: 'Collaborations',
+    title: 'Collaborations',
+    kicker: '13 · Collaborations',
     description:
-      'Responses, interpretations, counterarguments, the Question Room and private correspondence. Nothing is published until it is approved.',
-    accent: '#d9a3ae',
+      'Jointly authored work: responses, interpretations, counterarguments, the Question Room and private correspondence. Nothing is published until it is approved.',
+    accent: '#6b1f33',
     ornament: 'paper',
     render: 'exchange',
     contentTypes: ['question'],
@@ -336,7 +348,7 @@ export const rooms: readonly Room[] = [
     kicker: 'About the archive',
     description:
       'What this archive is for, and the biographical note the author supplies.',
-    accent: '#c9a45f',
+    accent: '#7d5f2c',
     ornament: 'lamplight',
     render: 'about',
     contentTypes: [],
@@ -346,7 +358,7 @@ export const rooms: readonly Room[] = [
   },
 ];
 
-/** Sub-paths The Exchange reserves for its own screens (never reading views). */
+/** Sub-paths Collaborations reserves for its own screens (never reading views). */
 export const RESERVED_EXCHANGE_SLUGS = [
   'questions',
   'counterarguments',
@@ -355,14 +367,15 @@ export const RESERVED_EXCHANGE_SLUGS = [
 ] as const;
 
 /**
- * True for The Exchange's own screens rather than a reading view:
- * `/exchange`, `/exchange/<reserved>`, `/exchange/respond/<room>/<slug>`.
- * Used by titles and announcements so a question or a response form is never
- * mistaken for a missing piece.
+ * True for Collaborations' own screens rather than a reading view:
+ * `/collaborations`, `/collaborations/<reserved>`,
+ * `/collaborations/respond/<room>/<slug>` — and the same paths under the
+ * superseded `/exchange` prefix. Used by titles and announcements so a
+ * question or a response form is never mistaken for a missing piece.
  */
 export function isExchangeScreenPath(pathname: string): boolean {
   const segments = pathname.split('/').filter(Boolean);
-  if (segments[0] !== 'exchange') return false;
+  if (getRoomBySegment(segments[0] ?? '')?.id !== 'exchange') return false;
   if (segments.length === 1) return true;
   if (segments.length === 2) {
     return (RESERVED_EXCHANGE_SLUGS as readonly string[]).includes(segments[1]);
@@ -387,11 +400,19 @@ export function getRoomByIndex(index: number): Room | undefined {
   return rooms.find((room) => room.index === index);
 }
 
-/** Canonical path for a path that may be an alias (or a reading view path). */
+/**
+ * Canonical path for a path that may be an alias — at room level *and* one
+ * level below (`/exchange/questions` → `/collaborations/questions`), so the
+ * preloader, titles and announcements all speak in canonical paths.
+ */
 export function normalizePath(pathname: string): string {
   const clean = pathname.replace(/\/+$/, '') || '/';
-  const room = getRoomBySegment(clean);
-  return room ? room.path : clean;
+  const segments = clean.split('/').filter(Boolean);
+  if (segments.length === 0) return '/';
+  const room = getRoomBySegment(segments[0]);
+  if (!room) return clean;
+  const rest = segments.slice(1).join('/');
+  return rest ? `${room.path}/${rest}` : room.path;
 }
 
 export function getRoomByPath(pathname: string): Room | undefined {
@@ -416,7 +437,7 @@ export function roomHoldsEntries(room: Room | undefined): boolean {
 }
 
 /**
- * The room a path belongs to — including reading views (`/essays/some-slug`).
+ * The room a path belongs to — including reading views (`/articles/some-slug`).
  * Returns null for unknown paths (404).
  */
 export function roomKeyForPath(pathname: string): RoomId | null {
@@ -448,12 +469,32 @@ export function pathForSlug(roomId: RoomId, slug: string): string {
   return `${pathForRoom(roomId)}/${slug}`;
 }
 
-/** Neighbouring room in the book order; null at the ends. */
+/**
+ * Neighbouring room in the book order; null at the ends.
+ *
+ * The owner-only archive is skipped unless its gate has been opened in this
+ * tab, so ordinary readers page straight past it — it is not part of the
+ * public book until the owner lets it in.
+ */
 export function adjacentRoomPath(id: RoomId, delta: 1 | -1): string | null {
   const room = getRoom(id);
   if (!room) return null;
-  const target = getRoomByIndex(room.index + delta);
-  return target ? target.path : null;
+  let index = room.index + delta;
+  for (;;) {
+    const target = getRoomByIndex(index);
+    if (!target) return null;
+    if (!target.ownerOnly || isOwnerUnlocked()) return target.path;
+    index += delta;
+  }
+}
+
+/**
+ * The rooms public navigation lists — the table of contents, the Foyer index,
+ * About and the 404. The owner-only archive joins the list only once its
+ * passphrase gate has been opened in this tab.
+ */
+export function publicRooms(): readonly Room[] {
+  return rooms.filter((room) => !room.ownerOnly || isOwnerUnlocked());
 }
 
 export function roomDistance(fromId: RoomId, toId: RoomId): number {

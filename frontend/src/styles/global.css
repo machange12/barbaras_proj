@@ -38,7 +38,7 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 *,
@@ -58,8 +58,8 @@ body {
 body {
   margin: 0;
   min-width: 320px;
-  background-color: var(--c-black);
-  color: var(--c-ivory);
+  background-color: var(--c-ivory);
+  color: var(--c-ink);
   font-family: var(--font-body);
   font-size: 18px;
   line-height: 1.65;
@@ -105,12 +105,12 @@ img {
 }
 
 ::selection {
-  background: rgba(201, 164, 95, 0.32);
-  color: #fff8ea;
+  background: rgba(229, 24, 124, 0.18);
+  color: var(--c-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--c-gold);
+  outline: 2px solid var(--c-dusty-rose);
   outline-offset: 3px;
 }
 
@@ -142,60 +142,31 @@ img {
   text-transform: uppercase;
 }
 
-.paper-texture {
-  background-image:
-    linear-gradient(rgba(201, 164, 95, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(201, 164, 95, 0.025) 1px, transparent 1px),
-    radial-gradient(circle at 20% 10%, rgba(201, 164, 95, 0.06), transparent 30%);
-  background-size: 42px 42px, 42px 42px, 100% 100%;
-}
-
-.home-glow {
-  position: absolute;
-  top: -18rem;
-  right: -10rem;
-  width: min(70vw, 56rem);
-  aspect-ratio: 1;
-  border-radius: 999px;
-  background: radial-gradient(circle, rgba(201, 164, 95, 0.12), transparent 68%);
-  filter: blur(20px);
-  pointer-events: none;
-}
-
-.article-page {
-  background-color: var(--c-ivory);
-  background-image:
-    radial-gradient(circle at 18% 0%, rgba(107, 33, 48, 0.06), transparent 32%),
-    radial-gradient(circle at 82% 8%, rgba(201, 164, 95, 0.08), transparent 28%),
-    linear-gradient(180deg, rgba(255, 252, 245, 0.45), rgba(231, 215, 186, 0.16));
-  color: var(--c-ink);
-}
-
-.article-page ::selection {
-  background: rgba(107, 33, 48, 0.2);
-  color: var(--c-wine);
-}
-
-.reading-progress {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 60;
-  height: 3px;
-  transform-origin: 0 50%;
-  background: linear-gradient(90deg, var(--c-gold-dim), var(--c-gold));
+/* Small mono and list links are easy to leave under the 24 px target floor;
+   pad them out without moving the line they sit on. */
+[aria-label='Breadcrumb'] a,
+.concept-group__links a,
+.thread-row__links a {
+  display: inline-block;
+  padding-block: 0.4rem;
 }
 
 .empty-state {
-  border: 1px solid rgba(201, 164, 95, 0.24);
-  background: linear-gradient(135deg, rgba(46, 15, 22, 0.55), rgba(23, 13, 16, 0.7));
+  border: 1px solid var(--room-line);
+  background: color-mix(in srgb, var(--c-paper) 78%, var(--room-accent) 6%);
   padding: clamp(1.5rem, 5vw, 4rem);
 }
 
+.empty-state__rule {
+  display: block;
+  width: 2.5rem;
+  height: 1px;
+  background: var(--c-gold);
+}
+
 .empty-state--paper {
-  border-color: rgba(74, 22, 34, 0.18);
-  background: linear-gradient(135deg, rgba(255, 252, 245, 0.6), rgba(231, 215, 186, 0.3));
+  border-color: rgba(107, 31, 51, 0.16);
+  background: linear-gradient(135deg, rgba(255, 253, 246, 0.9), rgba(239, 231, 214, 0.6));
 }
 
 .entry-row {
@@ -203,70 +174,20 @@ img {
 }
 
 .entry-row:hover {
-  border-color: rgba(201, 164, 95, 0.55);
+  border-color: color-mix(in srgb, var(--room-accent) 55%, transparent);
 }
 
 .entry-row:hover .entry-row__title {
-  color: var(--c-gold);
+  color: var(--room-accent);
 }
 
 .entry-row:hover .entry-row__arrow {
   transform: translateX(4px);
-  color: var(--c-gold);
+  color: var(--room-accent);
 }
 
 .entry-row__arrow {
   transition: transform 220ms ease, color 220ms ease;
-}
-
-.seal {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  border-radius: 999px;
-  border: 1px solid rgba(201, 164, 95, 0.75);
-  background: radial-gradient(circle at 35% 30%, #7a2a38, #2e0f16 72%);
-  box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.18),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.45),
-    0 2px 6px rgba(0, 0, 0, 0.35);
-  color: var(--c-gold);
-  font-family: var(--font-display);
-  line-height: 1;
-}
-
-.seal--sm {
-  width: 2rem;
-  height: 2rem;
-  font-size: 0.95rem;
-}
-
-.seal--md {
-  width: 2.75rem;
-  height: 2.75rem;
-  font-size: 1.3rem;
-}
-
-.seal--lg {
-  width: 4.5rem;
-  height: 4.5rem;
-  font-size: 2.1rem;
-}
-
-.seal__ring {
-  position: absolute;
-  inset: 12%;
-  border: 1px dashed rgba(201, 164, 95, 0.5);
-  border-radius: 999px;
-}
-
-.seal__letter {
-  position: relative;
-  z-index: 1;
-  text-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.25),
-    0 -1px 0 rgba(0, 0, 0, 0.5);
 }
 
 .prose-barbie {

@@ -2,7 +2,6 @@ import { List, Waves } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Room } from '../../content/rooms';
 import { toggleReducedMotion, useReducedMotionPref } from '../../lib/prefs';
-import { Seal } from '../ui/Seal';
 
 /**
  * Room chrome: brand, the room you are standing in, and the two persistent
@@ -14,7 +13,6 @@ export function RoomChrome({ room, onIndex }: { room: Room | undefined; onIndex:
   return (
     <header className="chrome">
       <Link aria-label={`${room ? `${room.title} · ` : ''}BARBIE, go to the Foyer`} className="chrome__brand" to="/">
-        <Seal size="sm" />
         <span aria-hidden="true">BARBIE</span>
       </Link>
 

@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom';
 import { getQuestions } from '../../content';
-import { getRoom } from '../../content/rooms';
+import { getRoom, pathForRoom, pathForSlug } from '../../content/rooms';
 
 const room = getRoom('exchange');
+const root = pathForRoom('exchange');
 
 /**
- * The Exchange — what it is, how it works, and where to go next.
+ * Collaborations — what it is, how it works, and where to go next.
  * The rules live here so every screen can link back to one place.
  */
 export function ExchangeHome() {
@@ -40,22 +41,22 @@ export function ExchangeHome() {
         <h2 className="room__section-title">The screens</h2>
         <ul className="exchange-links">
           <li>
-            <Link className="room__turn" to="/exchange/questions">
+            <Link className="room__turn" to={`${root}/questions`}>
               Question Room — questions put to readers, and where to answer them
             </Link>
           </li>
           <li>
-            <Link className="room__turn" to="/exchange/counterarguments">
+            <Link className="room__turn" to={`${root}/counterarguments`}>
               Counterargument Archive — published disagreements, essay by essay
             </Link>
           </li>
           <li>
-            <Link className="room__turn" to="/exchange/correspondence">
+            <Link className="room__turn" to={`${root}/correspondence`}>
               Correspondence — private, never published
             </Link>
           </li>
           <li>
-            <Link className="room__turn" to="/essays">
+            <Link className="room__turn" to={pathForRoom('essays')}>
               Or respond from the foot of any published piece
             </Link>
           </li>
@@ -75,7 +76,7 @@ export function ExchangeHome() {
                 <Link
                   className="room-recent__link"
                   data-entry-slug={question.slug}
-                  to={`/exchange/${question.slug}`}
+                  to={pathForSlug('exchange', question.slug)}
                 >
                   <span className="room-recent__title">{question.title}</span>
                   <span aria-hidden="true">→</span>
@@ -86,7 +87,7 @@ export function ExchangeHome() {
         )}
       </section>
 
-      <p className="meta mt-10 text-ivory/45">
+      <p className="meta mt-10 text-ink/80">
         Submissions are stored by a local file-backed service. If that service is
         not running in this deployment, the forms say so instead of accepting
         anything.

@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router-dom';
-import { getItem } from '../content';
 import { site } from '../content/site';
+import { titleRecordFor } from '../content/titles';
 import {
   documentTitleFor,
   getRoom,
@@ -20,7 +20,9 @@ export function useRouteDocumentTitle(): void {
   const location = useLocation();
   const canonical = normalizePath(location.pathname);
   const reading = parseReadingPath(canonical);
-  const item = reading ? getItem(reading.roomId, reading.slug) : undefined;
+  /* The generated title index, not the catalogue: this hook lives in the
+     entry chunk, and the bodies must not travel with it. */
+  const item = reading ? titleRecordFor(reading.roomId, reading.slug) : undefined;
   const room = getRoom(roomKeyForPath(location.pathname) ?? undefined);
 
   let title: string;
@@ -49,7 +51,7 @@ export function useRouteAnnouncement(): string {
   const reading = parseReadingPath(canonical);
 
   if (reading) {
-    const entry = getItem(reading.roomId, reading.slug);
+    const entry = titleRecordFor(reading.roomId, reading.slug);
     if (entry) return `Reading ${entry.title}.`;
     if (!isExchangeScreenPath(location.pathname)) {
       return 'That piece is not in the archive.';

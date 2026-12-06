@@ -49,7 +49,7 @@
 }
 
 .shelf-filter input::placeholder {
-  color: rgba(243, 233, 215, 0.45);
+  color: rgba(42, 18, 24, 0.7);
 }
 
 .shelf-chips {
@@ -84,7 +84,7 @@
 .shelf-chip[aria-pressed='true'] {
   border-color: var(--room-accent);
   background: var(--room-accent);
-  color: var(--c-black);
+  color: var(--c-ivory);
 }
 
 .shelf-count {
@@ -115,7 +115,7 @@
   display: flex;
   align-items: flex-end;
   padding: 0 0.4rem;
-  border-bottom: 5px solid var(--c-wood);
+  border-bottom: 5px solid var(--c-gold);
 }
 
 /* brass lip along the top of each plank */
@@ -216,11 +216,11 @@
   margin: 0;
   padding: clamp(0.75rem, 2vw, 1.3rem);
   list-style: none;
-  border: 1px solid color-mix(in srgb, var(--room-accent) 34%, transparent);
+  border: 1px solid color-mix(in srgb, var(--room-accent) 30%, transparent);
   background:
-    linear-gradient(180deg, rgba(243, 233, 215, 0.04), transparent 26%),
-    rgba(0, 0, 0, 0.22);
-  box-shadow: inset 0 0 46px rgba(0, 0, 0, 0.5);
+    linear-gradient(180deg, rgba(255, 253, 246, 0.9), transparent 30%),
+    rgba(239, 231, 214, 0.75);
+  box-shadow: inset 0 0 46px rgba(107, 31, 51, 0.07);
 }
 
 .cabinet__slot {
@@ -237,7 +237,7 @@
   padding: 0.85rem 1rem;
   border: 1px solid var(--room-line);
   border-radius: 2px;
-  background: linear-gradient(180deg, rgba(243, 233, 215, 0.07), rgba(0, 0, 0, 0.3));
+  background: linear-gradient(180deg, rgba(255, 253, 246, 0.95), rgba(239, 231, 214, 0.85));
   color: var(--room-fg);
   text-align: left;
   cursor: pointer;
@@ -253,7 +253,7 @@
 
 .cabinet__drawer[aria-expanded='true'] {
   border-color: var(--room-accent);
-  background: color-mix(in srgb, var(--room-accent) 16%, rgba(0, 0, 0, 0.34));
+  background: color-mix(in srgb, var(--room-accent) 14%, var(--c-paper));
   transform: translateY(2px);
 }
 
@@ -290,7 +290,7 @@
   padding: 1rem 1rem 1.2rem;
   border: 1px solid var(--room-line);
   border-top: 0;
-  background: rgba(0, 0, 0, 0.3);
+  background: rgba(255, 253, 246, 0.95);
   animation: drawer-open var(--dur-base) var(--ease-ui) both;
 }
 

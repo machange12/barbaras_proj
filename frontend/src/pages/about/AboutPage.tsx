@@ -1,12 +1,11 @@
-import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Reveal } from '../../components/ui/Reveal';
 import { site } from '../../content';
-import { getRoom, rooms } from '../../content/rooms';
+import { getRoom, publicRooms } from '../../content/rooms';
 
 /** The About room — the archive's own account of itself, kept verbatim. */
 export function AboutPage() {
-  const links = rooms.filter((room) => room.id !== 'foyer' && room.id !== 'about');
+  const links = publicRooms().filter((room) => room.id !== 'foyer' && room.id !== 'about');
 
   return (
     <div className="room" data-room="about">
@@ -17,8 +16,8 @@ export function AboutPage() {
       />
       <div className="room__scroll">
         <div className="room__inner">
-          <nav aria-label="Breadcrumb" className="meta text-ivory/55">
-            <Link className="transition-colors hover:text-gold" to="/">
+          <nav aria-label="Breadcrumb" className="meta text-ink/75">
+            <Link className="transition-colors hover:text-pink" to="/">
               Foyer
             </Link>
             <span aria-hidden="true" className="px-3">
@@ -32,22 +31,18 @@ export function AboutPage() {
             A personal archive of thought, writing, and creative work.
           </h1>
 
-          <div className="room__lede room__lede--wide mt-8 space-y-5">
+          <div className="room__lede room__lede--wide mt-8">
             <p>
               BARBIE gathers essays, notes, creative writing, and reading reflections in
               one place. It is arranged for slow reading and return visits rather than
               for the tempo of a feed.
             </p>
-            <p className="text-ivory/65">
+            <p className="mt-5 text-ink/80">
               This is not a commercial publication. It is a personal record of
               questions, arguments, observations, and imaginative work as they are
               written.
             </p>
           </div>
-
-          <p className="mt-8 max-w-sm font-body text-lg italic text-gold/70">
-            {site.epigraph}
-          </p>
 
           <hr className="room__rule" />
 
@@ -60,7 +55,7 @@ export function AboutPage() {
               <h2 className="room__section-title mt-3">
                 A biographical note will appear here.
               </h2>
-              <p className="text-base leading-relaxed text-ivory/65">
+              <p className="text-base leading-relaxed text-ink/80">
                 This space is reserved for the author's own account of their work and
                 intellectual life. No biography has been invented for it.
               </p>
@@ -95,18 +90,19 @@ export function AboutPage() {
             <div>
               <p className="kicker">Colophon</p>
               <h2 className="room__section-title mt-3">Typography & design</h2>
-              <p className="mt-4 max-w-md text-base leading-relaxed text-ivory/65">
+              <p className="mt-4 max-w-md text-base leading-relaxed text-ink/80">
                 Set in Playfair Display and EB Garamond. Designed as a quiet,
-                book-like archive: dark library tones, warm paper, and antique gold.
+                book-like archive: antique ivory, burgundy, gold, and a
+                saturated pink.
               </p>
             </div>
             <div>
               <p className="kicker">Correspondence</p>
               <h2 className="room__section-title mt-3">Write to the archive</h2>
-              <p className="mt-4 max-w-md text-base leading-relaxed text-ivory/65">
+              <p className="mt-4 max-w-md text-base leading-relaxed text-ink/80">
                 For correspondence, write to{' '}
                 <a
-                  className="break-all text-gold underline decoration-gold/40 underline-offset-4 transition-colors hover:text-ivory"
+                  className="break-all text-burgundy underline decoration-burgundy/40 underline-offset-4 transition-colors hover:text-ink"
                   href={`mailto:${site.contactEmail}`}
                 >
                   {site.contactEmail}
@@ -115,13 +111,6 @@ export function AboutPage() {
               </p>
             </div>
           </section>
-
-          <nav aria-label="Adjacent rooms" className="room__turns">
-            <Link className="room__turn" to="/">
-              <ArrowLeft aria-hidden="true" size={14} strokeWidth={1.5} />
-              Back to the Foyer
-            </Link>
-          </nav>
         </div>
       </div>
     </div>

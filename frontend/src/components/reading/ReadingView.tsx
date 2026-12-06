@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Keyb
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { EmptyState } from '../editorial/EmptyState';
+import { FeedbackPanel } from './FeedbackPanel';
 import { Markdown } from '../editorial/Markdown';
 import { allConcepts, allItems, getAdjacentEntries, getItem } from '../../content';
 import { buildGraph, neighbors } from '../../content/graph';
@@ -125,7 +126,9 @@ export function ReadingView() {
 
     const panel = event.currentTarget;
     const focusable = Array.from(
-      panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
+      panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled])',
+      ),
     );
     if (focusable.length === 0) return;
     const first = focusable[0];
@@ -271,22 +274,13 @@ export function ReadingView() {
                   Responses
                 </h2>
                 <PublishedResponses targetId={entry.id} />
-                <p className="reading__respond">
-                  <Link
-                    className="reading__link"
-                    to={`/exchange/respond/${entry.room}/${entry.slug}`}
-                  >
-                    Send a response for review
-                  </Link>
-                  <span className="reading__connection-kind">
-                    held for approval before it appears
-                  </span>
-                </p>
               </section>
+
+              <FeedbackPanel entry={entry} />
 
               <footer className="reading__footer">
                 <Link className="reading__link" onClick={close} to={roomPath}>
-                  ← Back to {room?.title ?? 'the room'}
+                  ← {room?.title ?? 'the room'}
                 </Link>
                 <Link className="reading__link" onClick={close} to="/">
                   Foyer
@@ -340,7 +334,7 @@ export function ReadingView() {
               </div>
               <footer className="reading__footer">
                 <Link className="reading__link" onClick={close} to={roomPath}>
-                  ← Back to {room?.title ?? 'the room'}
+                  ← {room?.title ?? 'the room'}
                 </Link>
               </footer>
             </>

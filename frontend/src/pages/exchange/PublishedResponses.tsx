@@ -57,7 +57,7 @@ export function PublishedResponses({ targetId }: { targetId: string }) {
 
   if (items.length === 0) {
     return (
-      <p className="meta text-ivory/45">
+      <p className="meta text-ink/80">
         No published responses yet. Everything sent is held for approval first.
       </p>
     );

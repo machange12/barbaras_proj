@@ -45,25 +45,27 @@ type RoomOrnament =
 | # | id | path | render | ornament | holds |
 | - | --- | --- | --- | --- | --- |
 | 0 | `foyer` | `/` | foyer | lamplight | — |
-| 1 | `essays` | `/essays` | list | lamplight | `essay` |
+| 1 | `essays` | `/articles` | list | lamplight | `essay` |
 | 2 | `notes` | `/notes` | list | window | `note` |
 | 3 | `books` | `/books` | shelf | shelf | `book` |
 | 4 | `collections` | `/collections` | cabinet | glass | `collection` |
 | 5 | `creative-writing` | `/creative-writing` | list | curtain | `creative` |
 | 6 | `study-of-self` | `/study-of-self` | list | lamplight | `essay`, `note` |
 | 7 | `discipline-of-the-body` | `/discipline-of-the-body` | list | window | `essay`, `note` |
-| 8 | `private-study` | `/private-study` | list | lamplight | `essay`, `note`, `collection` |
+| 8 | `private-study` | `/members-library` | list | lamplight | `essay`, `note`, `collection` |
 | 9 | `genealogy` | `/genealogy` | genealogy | thread | — |
 | 10 | `red-thread` | `/red-thread` | red-thread | thread | — |
 | 11 | `unfinished` | `/unfinished` | unfinished | paper | `work-in-progress` |
 | 12 | `index` | `/index` | index | ledger | — |
-| 13 | `exchange` | `/exchange` | exchange | paper | `question` |
+| 13 | `exchange` | `/collaborations` | exchange | paper | `question` |
 | 14 | `about` | `/about` | about | lamplight | — |
 
-**The seven protected names must not be renamed or reinterpreted:**
-The Foyer · The Study of Self · The Discipline of the Body · The Private Study ·
-Intellectual Genealogy · The Red Thread · Unfinished Archive.
-Everything else uses plain editorial names.
+**The protected names must not be reinterpreted:**
+The Foyer · The Study of Self · The Discipline of the Body · Intellectual
+Genealogy · The Red Thread · Unfinished Archive. The author's own renames sit
+on top of them: Essays → **Articles**, The Exchange → **Collaborations**, The
+Private Study → **Members' Library**. Everything else uses plain editorial
+names.
 
 ### Ambient ornament
 
@@ -79,13 +81,16 @@ overflow.
 
 | alias | canonical |
 | --- | --- |
-| `/reading-chamber` | `/essays` |
+| `/reading-chamber`, `/essays` | `/articles` |
 | `/observation-room` | `/notes` |
 | `/library` | `/books` |
 | `/cabinet` | `/collections` |
 | `/creative-work`, `/theatre` | `/creative-writing` |
+| `/private-study` | `/members-library` |
 | `/intellectual-genealogy` | `/genealogy` |
 | `/the-red-thread` | `/red-thread` |
+| `/archive`, `/private-archive` | `/unfinished` |
+| `/exchange` | `/collaborations` |
 
 Each alias also redirects its reading views (`/library/a-book` → `/books/a-book`)
 via `aliasRoutePairs()`.
@@ -157,9 +162,29 @@ Each room's catalogue is an array in `src/content/entries/`:
 | `questions.ts` | `exchange` | `question` |
 | `concepts.ts` | — (concepts, not items) | `Concept[]` |
 
-`content/index.ts` concatenates them into `allItems` / `allConcepts` and exposes
-the selectors below. Every selector takes an optional `source` so tests can run
-against fixtures.
+`content/allEntries.ts` concatenates them into `allArchiveItems` /
+`allArchiveConcepts`; `content/index.ts` re-exports those as `allItems` /
+`allConcepts` and exposes the selectors below. Every selector takes an
+optional `source` so tests can run against fixtures.
+
+**The shell never imports that catalogue.** Route titles, meta descriptions
+and the live-region announcement come from `content/titles.ts` — a generated
+file holding id, room, slug, title, status, date and standfirst only. After
+adding or editing anything under `content/entries/`:
+
+```bash
+npm run titles     # rewrite content/titles.ts (npm run build does it too)
+npm test           # titles.test.ts fails if the file has drifted
+```
+
+The dev server treats catalogue files as config dependencies, so editing one
+restarts the server and regenerates the index; the Vite plugin also watches
+`content/entries/` directly. To scaffold a draft without inventing words:
+
+```bash
+npm run new-entry -- essays "Title"     # stub in the right file, TODO marker
+npm run new-entry -- --concept "Name"   # concept stub
+```
 
 ### Visibility
 

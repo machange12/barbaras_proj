@@ -1,10 +1,9 @@
-import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { rooms } from '../content/rooms';
+import { publicRooms } from '../content/rooms';
 
 /** 404, in the voice of the book. */
 export function NotFoundPage() {
-  const links = rooms.filter((room) => room.id !== 'foyer');
+  const links = publicRooms().filter((room) => room.id !== 'foyer');
 
   return (
     <div className="room" data-room="missing">
@@ -48,13 +47,6 @@ export function NotFoundPage() {
               </Link>
             ))}
           </div>
-
-          <nav aria-label="Return" className="room__turns">
-            <Link className="room__turn" to="/">
-              <ArrowLeft aria-hidden="true" size={14} strokeWidth={1.5} />
-              Return to the beginning
-            </Link>
-          </nav>
         </div>
       </div>
     </div>

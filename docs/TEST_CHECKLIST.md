@@ -13,7 +13,7 @@ Dev-only dependencies: `vitest` + `jsdom`. Config: `frontend/vitest.config.ts`
 (separate from `vite.config.ts`, so the production build never loads the
 runner). CI runs `npm test` between lint and build.
 
-**168 tests across 9 files.**
+**180 tests across 11 files.**
 
 ### `src/content/validate.test.ts` — content model validation
 
@@ -116,6 +116,17 @@ runner). CI runs `npm test` between lint and build.
 - [x] Author chip + query combine; `isFiltered` distinguishes the default
   state from any narrowing
 
+### `src/content/titles.test.ts` — build-time title index
+
+- [x] `renderTitleIndex()` is byte-identical to the committed
+  `content/titles.ts` (and the file carries the generated banner) — run
+  `npm run titles` when it fails
+- [x] One record per catalogue item, and every record resolves back to a real
+  item: ids, titles, status, dates and standfirsts all match, in both
+  directions
+- [x] Lookup is keyed by room + slug and by id; unknown slug/id → `undefined`
+- [x] Records are sorted by id so regeneration is byte-stable
+
 ### `src/lib/exchangeRules.test.ts` — The Exchange rules
 
 - [x] Valid public response → no issues; correspondence needs no target
@@ -150,6 +161,16 @@ runner). CI runs `npm test` between lint and build.
 - [x] Writes still round-trip through the memory shim when storage is blocked
 - [x] Text size clamped to `[0.8, 2]` on the way to storage
 
+### `src/lib/gates.test.ts` — passphrase latches (env-only, fail closed)
+
+- [x] Owner gate: unset/empty `VITE_OWNER_PASSPHRASE` → not configured,
+  every guess refused, tab stays locked
+- [x] Owner gate: configured phrase unlocks this tab only; wrong phrase
+  refused; `lockOwner` re-locks
+- [x] Members gate: same fail-closed and exact-match behaviour for
+  `VITE_MEMBER_PASSPHRASE`
+- [x] No passphrase literal is asserted as a production default
+
 ---
 
 ## 2. Manual browser pass (run on `npm run preview` after visual changes)
@@ -158,9 +179,11 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 
 ### Entrance
 
-- [ ] Cover appears once per session; seal press → crack → two-panel open → reveal
-- [ ] **Enter without animation** always reachable (including short viewports)
-- [ ] Escape closes; focus is trapped while open, handed to `#main-content` after
+- [ ] Cover appears once per session: ivory page, pink BARBIE wordmark, gold
+  hairlines, one **Enter** control; the cover fades away over the foyer
+- [ ] **Escape** enters immediately (the short-viewport fallback for the old
+  "enter without animation" control, which the cover no longer needs)
+- [ ] Focus is trapped on **Enter** while open, handed to `#main-content` after
 - [ ] Footer **Enter again** replays in place and re-sets `barbie:entered`
 - [ ] Reduced motion: crossfade instead of the WebGL sheet; skip still works
 
@@ -174,8 +197,8 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
   removed afterwards
 - [ ] Reduced motion (or no WebGL): short crossfade leaf instead of the sheet
 - [ ] Each arrival updates `document.title` and the polite live region —
-  including `/exchange/questions`, `/exchange/respond/…` and a missing slug
-  (must not say "Page not found" for a real Exchange screen)
+  including `/collaborations/questions`, `/collaborations/respond/…` and a
+  missing slug (must not say "Page not found" for a real Collaborations screen)
 - [ ] No horizontal overflow on any of the fifteen rooms
 
 ### Reading view
@@ -187,8 +210,9 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 - [ ] Gilt progress bar + percent readout track scroll; A−/A+ scales `--reading-scale`
 - [ ] **Connected to this piece** lists the item's neighbours, each linking to
   its reading view or Index anchor
-- [ ] **Responses** block shows the "not connected" notice when the API is
-  down, and "Send a response for review" opens the response form
+- [ ] **Responses** block shows the "not connected" notice when the API is down
+- [ ] **Feedback** (published pieces only) opens the response form in place with
+  the archive's address beneath it; drafts carry no feedback form
 
 ### Relationship features
 
@@ -198,6 +222,10 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 - [ ] Index: search filters concepts and pieces; scope chips toggle; theme
   counts; anchors land correctly
 - [ ] Unfinished Archive: drafts only, each opening at `/unfinished/<slug>`
+- [ ] Unfinished Archive and Members' Library show their passphrase gate until
+  it is opened in the tab; deep links stay behind it, and **Close** re-locks
+- [ ] With no `VITE_*_PASSPHRASE` in the build, both gates show the
+  "not configured" notice, disable submit, and refuse every guess
 - [ ] With an empty catalogue, each feature shows its labelled empty state and
   no graph is drawn
 
@@ -205,8 +233,8 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 
 - [ ] Every room renders exactly one `aria-hidden` `.room__ambient` with its
   registered `data-ornament`, behind the content, no horizontal overflow
-- [ ] Motion on: the motif animates; OS reduced-motion **and** the in-app
-  motion toggle both stop every ambient animation
+- [ ] The motif is a still, low-contrast tint; the in-app motion toggle and
+  OS reduced-motion change nothing about it (ornament carries no motion)
 - [ ] `/books`: search, sort and author chips narrow the shelf, the live
   count agrees, no-match offers **Clear the filters**, spines open the
   reading view and close back into the room
@@ -243,6 +271,9 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 - [ ] Each empty room shows its labelled empty state; no piece counts printed
 - [ ] With fixtures in place: featured card, recent list, date-descending order,
   computed reading time, Markdown rendering, prev/next adjacency
+- [ ] `npm run new-entry -- <room> "Title"` writes a draft stub with a TODO
+  marker, regenerates `titles.ts` in the same run, and refuses a duplicate id
+  or unknown room with exit 1 (`--dry-run` changes nothing)
 - [ ] `npm run lint`, `npm test`, `npm run build` all green on the final tree
 
 ---

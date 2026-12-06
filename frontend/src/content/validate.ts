@@ -291,7 +291,7 @@ export function validateItems(
       issues.push({
         severity: 'error',
         ref,
-        message: `"${slug}" is a reserved sub-path of The Exchange`,
+        message: `"${slug}" is a reserved sub-path of ${room.title}`,
       });
     }
 

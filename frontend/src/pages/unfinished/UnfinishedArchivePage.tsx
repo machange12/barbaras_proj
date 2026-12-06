@@ -1,55 +1,150 @@
+import { useState, type FormEvent } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { Link, Outlet } from 'react-router-dom';
 import { EmptyState } from '../../components/editorial/EmptyState';
 import { getRoom, pathForSlug } from '../../content/rooms';
 import { getUnfinishedItems } from '../../content';
 import { formatDate } from '../../lib/format';
+import {
+  isOwnerPassphraseConfigured,
+  isOwnerUnlocked,
+  lockOwner,
+  unlockOwner,
+} from '../../lib/owner';
 import { RoomScaffold } from '../room/RoomScaffold';
 
 const room = getRoom('unfinished');
 
 /**
+ * The passphrase on the door. The archive itself ships in the bundle (see
+ * `lib/owner.ts`), so this is a latch: it keeps drafts out of ordinary
+ * navigation and out of casual deep links, and it opens for this tab only.
+ * With no `VITE_OWNER_PASSPHRASE` in the build the gate fails closed.
+ */
+function OwnerGate({ onUnlock }: { onUnlock: () => void }) {
+  const configured = isOwnerPassphraseConfigured();
+  const [guess, setGuess] = useState('');
+  const [wrong, setWrong] = useState(false);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (unlockOwner(guess)) {
+      setWrong(false);
+      onUnlock();
+      return;
+    }
+    setWrong(true);
+  };
+
+  return (
+    <form className="form" onSubmit={submit}>
+      <p className="form__target">Owner only · passphrase required</p>
+      <p className="room__lede">
+        This room holds the drafts and unfinished work. It stays out of the
+        book's navigation until the passphrase is given.
+      </p>
+      {configured ? (
+        <div className="form__field">
+          <label className="form__label" htmlFor="owner-passphrase">
+            Passphrase
+          </label>
+          <input
+            autoComplete="current-password"
+            className="form__input"
+            id="owner-passphrase"
+            onChange={(event) => {
+              setGuess(event.target.value);
+              setWrong(false);
+            }}
+            type="password"
+            value={guess}
+          />
+          {wrong ? (
+            <p className="form__error" role="alert">
+              That passphrase does not open the archive.
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <p className="form__error" role="status">
+          This build has no owner passphrase configured. Set VITE_OWNER_PASSPHRASE
+          before building.
+        </p>
+      )}
+      <div className="form__actions">
+        <button className="form__submit" disabled={!configured} type="submit">
+          Open the archive
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
  * The Unfinished Archive — drafts and works in progress, kept as they are.
  * Anything with `status: draft` appears here wherever else it is catalogued,
- * which is the one place a draft can be read.
+ * which is the one place a draft can be read, and only once the owner's
+ * passphrase gate has been opened in this tab.
  */
 export function UnfinishedArchivePage() {
+  const [unlocked, setUnlocked] = useState(() => isOwnerUnlocked());
+
   if (!room) return null;
 
-  const items = getUnfinishedItems();
+  const items = unlocked ? getUnfinishedItems() : [];
+
+  const close = () => {
+    lockOwner();
+    setUnlocked(false);
+  };
 
   return (
     <>
-      <RoomScaffold count={items.length} room={room} wrap={false}>
-        {items.length === 0 ? (
-          <EmptyState message={room.emptyMessage} title={room.emptyTitle} />
+      <RoomScaffold
+        count={unlocked ? items.length : undefined}
+        room={room}
+        wrap={false}
+      >
+        {!unlocked ? (
+          <OwnerGate onUnlock={() => setUnlocked(true)} />
         ) : (
-          <ul className="unfinished-grid">
-            {items.map((item) => (
-              <li className="unfinished-card" key={item.id}>
-                <div className="unfinished-card__meta">
-                  <span className="unfinished-card__status">
-                    {item.status === 'draft' ? 'Draft' : 'In progress'}
-                  </span>
-                  <time dateTime={item.date}>{formatDate(item.date)}</time>
-                </div>
-                <h2 className="unfinished-card__title">
-                  <Link data-entry-slug={item.slug} to={pathForSlug('unfinished', item.slug)}>
-                    {item.title}
-                  </Link>
-                </h2>
-                {item.summary ? (
-                  <p className="unfinished-card__summary">{item.summary}</p>
-                ) : null}
-                <span aria-hidden="true" className="unfinished-card__mark">
-                  <ArrowUpRight size={16} strokeWidth={1.4} />
-                </span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="form__actions mt-6">
+              <button className="chunk-boundary__action" onClick={close} type="button">
+                Close the archive
+              </button>
+            </div>
+            {items.length === 0 ? (
+              <EmptyState message={room.emptyMessage} title={room.emptyTitle} />
+            ) : (
+              <ul className="unfinished-grid">
+                {items.map((item) => (
+                  <li className="unfinished-card" key={item.id}>
+                    <div className="unfinished-card__meta">
+                      <span className="unfinished-card__status">
+                        {item.status === 'draft' ? 'Draft' : 'In progress'}
+                      </span>
+                      <time dateTime={item.date}>{formatDate(item.date)}</time>
+                    </div>
+                    <h2 className="unfinished-card__title">
+                      <Link data-entry-slug={item.slug} to={pathForSlug('unfinished', item.slug)}>
+                        {item.title}
+                      </Link>
+                    </h2>
+                    {item.summary ? (
+                      <p className="unfinished-card__summary">{item.summary}</p>
+                    ) : null}
+                    <span aria-hidden="true" className="unfinished-card__mark">
+                      <ArrowUpRight size={16} strokeWidth={1.4} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </RoomScaffold>
-      <Outlet />
+      {unlocked ? <Outlet /> : null}
     </>
   );
 }

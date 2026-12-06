@@ -111,15 +111,15 @@ describe('validateItems', () => {
 
   it('flags a type that does not belong in the room', () => {
     expect(messages([item({ type: 'creative' })])).toContain(
-      'type "creative" does not belong in Essays',
+      'type "creative" does not belong in Articles',
     );
   });
 
-  it('flags reserved sub-paths of The Exchange', () => {
+  it('flags reserved sub-paths of Collaborations', () => {
     for (const slug of RESERVED_EXCHANGE_SLUGS) {
       expect(
         messages([item({ id: `q-${slug}`, room: 'exchange', type: 'question', slug })]),
-      ).toContain(`"${slug}" is a reserved sub-path of The Exchange`);
+      ).toContain(`"${slug}" is a reserved sub-path of Collaborations`);
     }
   });
 

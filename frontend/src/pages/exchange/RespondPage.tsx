@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { getItem } from '../../content';
-import { getRoom, pathForSlug, type RoomId } from '../../content/rooms';
+import { getRoom, pathForRoom, pathForSlug, type RoomId } from '../../content/rooms';
 import { EmptyState } from '../../components/editorial/EmptyState';
 import { PublishedResponses } from './PublishedResponses';
 import { SubmissionForm } from './SubmissionForm';
@@ -21,8 +21,8 @@ export function RespondPage() {
           message="Return to the room and choose a published piece to respond to."
           title="Nothing to respond to."
         />
-        <Link className="room__turn mt-8" to="/exchange">
-          ← Back to The Exchange
+        <Link className="room__turn mt-8" to={pathForRoom('exchange')}>
+          Return to Collaborations
         </Link>
       </div>
     );
@@ -32,7 +32,7 @@ export function RespondPage() {
 
   return (
     <div className="feature">
-      <p className="meta text-ivory/55">
+      <p className="meta text-ink/75">
         {room?.title ?? 'Archive'} ·{' '}
         <Link to={pathForSlug(item.room, item.slug)}>{item.title}</Link>
       </p>
@@ -52,8 +52,8 @@ export function RespondPage() {
         <PublishedResponses targetId={item.id} />
       </section>
 
-      <Link className="room__turn mt-8" to="/exchange">
-        ← Back to The Exchange
+      <Link className="room__turn mt-8" to={pathForRoom('exchange')}>
+        Return to Collaborations
       </Link>
     </div>
   );

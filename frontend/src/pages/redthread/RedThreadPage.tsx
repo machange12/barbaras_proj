@@ -35,7 +35,7 @@ export function RedThreadPage() {
 
   return (
     <div className="feature">
-      <p className="meta text-ivory/55">
+      <p className="meta text-ink/75">
         {graph.edges.length} {graph.edges.length === 1 ? 'thread' : 'threads'} drawn from{' '}
         {graph.nodes.length} records
       </p>

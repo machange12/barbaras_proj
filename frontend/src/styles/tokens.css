@@ -1,6 +1,11 @@
 /* =============================================================================
    BARBIE — design tokens
    Single source of truth for colour, type, motion and room accents.
+
+   The palette is four notes only: antique ivory (the page), burgundy (the
+   ink), gold (the detailing) and a saturated pink (the masthead and the
+   emphasis). Everything else is a tint of those.
+
    Naming: `--c-*` = raw palette, `--room-*` = per-room accents (overridden by
    [data-room] in rooms.css), `--e-*` easing, `--dur-*` durations.
    Tailwind's `@theme` block in global.css aliases these into `--color-*` so the
@@ -9,29 +14,29 @@
 
 :root {
   /* --- core palette ------------------------------------------------------ */
-  --c-black: #0a0708;
-  --c-void: #100a0c;
-  --c-night: #170d10;
-  --c-oxblood: #2e0f16;
-  --c-wine: #4a1622;
-  --c-burgundy: #6b2130;
-  --c-crimson: #a4162c;
-  --c-pink: #e2a3b4;
-  --c-dusty-rose: #c9909a;
-  --c-deep-blue: #0d162b;
-  --c-blue: #16233f;
-  --c-blue-soft: #2c3f66;
-  --c-ivory: #f3e9d7;
-  --c-parchment: #e7d7ba;
-  --c-paper: #f7efdf;
-  --c-gold: #c9a45f;
-  --c-gold-soft: #b08a4c;
-  --c-gold-dim: #8a6a35;
-  --c-ink: #241a18;
-  --c-ink-soft: #4a3b34;
-  --c-muted: #b6a78d;
-  --c-wood: #3a2a20;
-  --c-wood-light: #55402f;
+  --c-black: #1b0f13; /* deep burgundy-black: text on a filled accent */
+  --c-void: #f6f0e3; /* the page itself — antique ivory */
+  --c-night: #efe7d6;
+  --c-oxblood: #4a1424;
+  --c-wine: #6b1f33;
+  --c-burgundy: #7d2237;
+  --c-crimson: #a4162c; /* reserved for errors and destructive states */
+  --c-pink: #e5187c; /* saturated pink — masthead, display, emphasis */
+  --c-dusty-rose: #d1146f; /* pink that survives at small sizes */
+  --c-deep-blue: #2a1116;
+  --c-blue: #3a1a22;
+  --c-blue-soft: #5b4148;
+  --c-ivory: #f6f0e3;
+  --c-parchment: #efe7d6;
+  --c-paper: #fdfaf3;
+  --c-gold: #a5823c; /* rules, borders, detailing */
+  --c-gold-soft: #8a6a35;
+  --c-gold-dim: #7d5f2c; /* gold dark enough to be read as text */
+  --c-ink: #2a1218; /* body ink */
+  --c-ink-soft: #5b4148;
+  --c-muted: #726254;
+  --c-wood: #6b5644;
+  --c-wood-light: #8a7460;
 
   /* --- type -------------------------------------------------------------- */
   --font-display: 'Playfair Display', 'EB Garamond', Georgia, 'Times New Roman', serif;
@@ -59,24 +64,24 @@
   --dur-base: 320ms;
   --dur-slow: 720ms;
   --dur-turn: 620ms;
-  --dur-cover: 1500ms;
+  --dur-cover: 700ms;
 
   /* --- shell ------------------------------------------------------------- */
   --shell-header: 3.75rem;
   --shell-footer: 3.5rem;
   --tap: 44px;
-  --focus-ring: 2px solid var(--c-gold);
+  --focus-ring: 2px solid var(--c-dusty-rose);
 
   /* --- room defaults (overridden per room) ------------------------------- */
-  --room-bg: var(--c-void);
+  --room-bg: var(--c-ivory);
   --room-bg-2: var(--c-night);
-  --room-fg: var(--c-ivory);
-  --room-fg-muted: rgba(243, 233, 215, 0.72);
+  --room-fg: var(--c-ink);
+  --room-fg-muted: rgba(42, 18, 24, 0.74);
   --room-faint: var(--c-muted);
-  --room-accent: var(--c-gold);
-  --room-accent-2: var(--c-burgundy);
-  --room-line: rgba(201, 164, 95, 0.28);
-  --room-surface: rgba(23, 13, 16, 0.72);
+  --room-accent: var(--c-wine);
+  --room-accent-2: var(--c-pink);
+  --room-line: rgba(107, 31, 51, 0.2);
+  --room-surface: rgba(255, 253, 246, 0.72);
   --room-paper: var(--c-paper);
   --room-ink: var(--c-ink);
 }

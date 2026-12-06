@@ -3,14 +3,15 @@ import { Link } from 'react-router-dom';
 import { getQuestions } from '../../content';
 import { EmptyState } from '../../components/editorial/EmptyState';
 import { formatDate } from '../../lib/format';
-import { getRoom } from '../../content/rooms';
+import { getRoom, pathForRoom, pathForSlug } from '../../content/rooms';
 
 const room = getRoom('exchange');
+const root = pathForRoom('exchange');
 
 /**
  * The Question Room — questions the author puts to readers, with the reasoning
  * readers send back. Questions are static, authored content; answers arrive
- * through The Exchange and stay unpublished until approved.
+ * through Collaborations and stay unpublished until approved.
  */
 export function QuestionRoomPage() {
   const questions = getQuestions();
@@ -25,7 +26,7 @@ export function QuestionRoomPage() {
 
   return (
     <div className="feature">
-      <p className="meta text-ivory/55">
+      <p className="meta text-ink/75">
         {questions.length} {questions.length === 1 ? 'question' : 'questions'} published ·
         answers are held for approval
       </p>
@@ -37,7 +38,7 @@ export function QuestionRoomPage() {
               <time dateTime={question.date}>{formatDate(question.date)}</time>
             </p>
             <h2 className="question-card__title">
-              <Link data-entry-slug={question.slug} to={`/exchange/${question.slug}`}>
+              <Link data-entry-slug={question.slug} to={pathForSlug('exchange', question.slug)}>
                 {question.title}
               </Link>
             </h2>
@@ -47,7 +48,7 @@ export function QuestionRoomPage() {
             <div className="question-card__actions">
               <Link
                 className="room__turn"
-                to={`/exchange/respond/${question.room}/${question.slug}`}
+                to={`${root}/respond/${question.room}/${question.slug}`}
               >
                 Submit your reasoning
                 <ArrowUpRight aria-hidden="true" size={14} strokeWidth={1.5} />

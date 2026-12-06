@@ -23,13 +23,13 @@ export function FeaturedEntry({ entry }: { entry: ArchiveItem }) {
         <time dateTime={entry.date}>{formatDate(entry.date)}</time>
         {readingTime ? <span>{readingTime}</span> : null}
       </div>
-      <h2 className="mt-4 font-display text-3xl leading-tight text-ivory transition-colors group-hover:text-gold sm:text-4xl">
+      <h2 className="mt-4 font-display text-3xl leading-tight text-ink transition-colors group-hover:text-pink sm:text-4xl">
         {entry.title}
       </h2>
       {entry.summary ? (
-        <p className="mt-4 text-base leading-relaxed text-ivory/65">{entry.summary}</p>
+        <p className="mt-4 text-base leading-relaxed text-ink/80">{entry.summary}</p>
       ) : null}
-      <div className="mt-6 flex items-center gap-3 text-[0.62rem] uppercase tracking-[0.22em] text-gold-soft">
+      <div className="mt-6 flex items-center gap-3 text-[0.62rem] uppercase tracking-[0.22em] text-gold-dim">
         <span>Read the piece</span>
         <ArrowRight aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
       </div>

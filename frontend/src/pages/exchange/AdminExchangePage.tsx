@@ -18,6 +18,7 @@ import {
 } from '../../lib/exchangeRules';
 import { probeExchange, useExchangeStatus } from '../../lib/exchangeStatus';
 import { formatDate } from '../../lib/format';
+import { pathForRoom } from '../../content/rooms';
 import { site } from '../../content/site';
 import { useDocumentTitle } from '../../lib/useDocumentTitle';
 
@@ -127,20 +128,20 @@ export function AdminExchangePage() {
   return (
     <div className="admin">
       <header className="admin__head">
-        <p className="kicker">The Exchange</p>
+        <p className="kicker">Collaborations</p>
         <h1 className="admin__title">Moderation</h1>
         <p className="admin__lede">
           Nothing is public until it is approved here. Approve accepts a
           submission; Publish is the separate, second step that makes it visible.
         </p>
-        <Link className="admin__back" to="/exchange">
-          ← Back to The Exchange
+        <Link className="admin__back" to={pathForRoom('exchange')}>
+          Return to Collaborations
         </Link>
       </header>
 
       {unavailable ? (
         <p className="notice notice--warn" role="status">
-          <strong>The Exchange storage service is not running.</strong> Nothing can
+          <strong>The storage service is not running.</strong> Nothing can
           be moderated until <code>npm run exchange</code> is serving{' '}
           <code>/api/exchange</code>. This page will not show a fake empty queue.
         </p>
@@ -295,7 +296,7 @@ export function AdminExchangePage() {
         </form>
       )}
 
-      <p className="meta mt-10 text-ivory/45">
+      <p className="meta mt-10 text-ink/80">
         Rate limit: {LIMITS.rateMax} submissions per {LIMITS.rateWindowMs / 60000} minutes per
         connection.
       </p>

@@ -2,7 +2,7 @@
 
 ## Project Transformation: The Reading Salon -> BARBIE
 
-**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Stage 4 (WebGL page curl; sound removed) complete. Awaiting real content from the author.
+**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Stage 4 (WebGL page curl; sound removed) complete. Stage 5 (light editorial palette, room renames, members gate, per-piece feedback) complete. Stage 6 (build-time title index, entry scaffolder) complete. Final audit complete (env-only API host and passphrases, navigation verified). **Blocked on the author:** real content, passphrase values, and any production API endpoint.
 
 ---
 
@@ -517,22 +517,154 @@
 
 ---
 
+### Stage 5 — Editorial redesign: ivory, burgundy, gold, pink (2026-12-06)
+
+- [x] **Palette rewritten light** — `tokens.css` now sets an antique-ivory
+  ground (`--c-ivory #f6f0e3`), paper surfaces, burgundy/wine text
+  (`--c-wine`, `--c-ink`), gold for rules (`--c-gold`, `--c-gold-dim`) and
+  saturated pink for display (`--c-pink #e5187c`, `--c-dusty-rose` for
+  small-size pink so text keeps 4.5:1). Every stylesheet that still carried
+  dark literals was converted in place: `global`, `shell`, `rooms`,
+  `ambient`, `entrance`, `exchange`, `catalogue`, `features`, `reading`,
+  `pageturn`, plus `index.html` (`color-scheme: light`, `theme-color
+  #f6f0e3`) and `public/favicon.svg` (ivory, gold hairline, pink letter).
+  Accent-filled controls take ivory text; opacity-based greys were mapped to
+  `text-ink/70–85` so nothing drops under contrast.
+- [x] **Entrance redesigned** — `EntranceCover` is now one full-screen ivory
+  cover: a gold frame hairline, two short gold rules, the pink BARBIE
+  wordmark, and a single **Enter** control (Escape enters immediately; focus
+  stays on the one control and is handed to `#main-content` on arrival).
+  The two-panel gilt book, the wax seal and `OrnateSeal`/`Seal` are gone
+  (`components/ui/Seal.tsx` and `entrance/OrnateSeal.tsx` deleted;
+  `RoomChrome` brand is the wordmark alone).
+- [x] **Room renames landed** — Essays → **Articles** (`/articles`, `/essays`
+  and `/reading-chamber` remain aliases), The Exchange → **Collaborations**
+  (`/collaborations`, `/exchange` alias), The Private Study → **Members'
+  Library** (`/members-library`, `/private-study` alias). `publicRooms()`
+  drives navigation, the owner-only Unfinished Archive stays out of it
+  (`/archive` still redirects there), and `documentTitleFor`,
+  `validate.ts`'s reserved-sub-path message and the three test files were
+  updated to the new names.
+- [x] **Homepage simplified** — the Foyer leads with the written work
+  (selected, then recent), then the section names only: descriptions,
+  the room-name meta line and the epigraph are gone from it. The foyer
+  masthead carries the pink from the entrance.
+- [x] **Members' Library is members-only** — `lib/members.ts` is a tab-scoped
+  passphrase latch (same shape as `lib/owner.ts`), `PassphraseGate` renders
+  the form, and `RoomPage` holds the room's entries and its `:slug` reading
+  views behind it until the passphrase is given in that tab.
+- [x] **Per-piece feedback** — `components/reading/FeedbackPanel.tsx` sits at
+  the foot of every **published** piece: one line opens the shared
+  `SubmissionForm` (`fixedKind="response"`, target set to the piece), with
+  the archive's address as a mailto fallback; drafts show nothing. It
+  replaces the old "Send a response for review" link in the reading view.
+- [x] **Mystical dressing removed** — `site.epigraph` deleted (its two
+  readers were the Foyer and About), "The Book of" and "Ex Libris" are gone
+  with the old cover, and the About colophon now describes the light palette.
+- [x] **Verification**: `npx tsc -b`, `npm run lint`, `npm test` **168/168**
+  (the three rename-related failures fixed), `npm run build`, then a
+  headless-Chromium pass at 1440×900 and 390×844: entrance, foyer, Articles,
+  a reading view with the feedback form open, Members' Library gate,
+  Collaborations, the index overlay, Genealogy, Books, About, Unfinished
+  Archive, 404 — no page errors.
+
+---
+
+### Stage 6 — Build-time title index and entry scaffolder (2026-12-06)
+
+- [x] **Catalogue out of the entry chunk** — `content/allEntries.ts` gathers
+  every file under `content/entries/` (relative imports carry `.ts` because
+  plain Node loads them too); `content/titlesSource.ts` reads it and renders
+  `content/titles.ts` — id, room, slug, title, status, date, standfirst, and
+  nothing else. The shell's title/announcement hook
+  (`useRouteDocumentTitle`) imports only the generated file, so every body
+  stays in the lazy rooms. Freshness is enforced three ways: `npm run
+  titles`, a Vite plugin (`buildStart` + a watcher on `content/entries/`,
+  which also makes those files config dependencies so the dev server
+  restarts and regenerates on edit), and `content/titles.test.ts` (fails if
+  the committed file differs from what the source renders, or if any record
+  and any catalogue item disagree in either direction).
+- [x] **`npm run new-entry`** — `scripts/new-entry.ts` scaffolds a draft
+  (or a concept) in the right catalogue file without inventing words: room
+  and content-type rules are read out of `rooms.ts` at run time, ids/slugs
+  are checked archive-wide, reserved Exchange sub-paths are refused, and the
+  stub it writes is an empty body carrying a `TODO: author to supply`
+  marker. `--dry-run` prints the block; `--status published` is available
+  but defaults to `draft`.
+- [x] **Bug found and fixed during verification:** `new-entry` regenerated
+  the title index in-process, but Node had already cached the catalogue the
+  script imported at startup, so it emitted the pre-write index and
+  reported it as "up to date" — `titles.test.ts` then failed. Regeneration
+  now spawns `generate-titles.ts` in a fresh process, which reads the file
+  just written. (The dev-server plugin does not have this bug: editing a
+  file under `content/entries/` restarts Vite, and the restarted config
+  evaluates the catalogue anew.)
+- [x] **Docs** — `docs/BUNDLE_REPORT.md` gained the title-index update
+  (first paint 323.26 → 322.08 kB with one request fewer; a 1.8 kB probe
+  body costs the entry +0.12 kB instead of +1.8 kB), `docs/CONTENT_MODEL.md`
+  documents the generated file, `docs/TEST_CHECKLIST.md` covers
+  `titles.test.ts`, and the root README's structure, routes and
+  "Adding a piece" sections were brought in line with Stage 5/6.
+- [x] **Verification**: `npm run new-entry` round-trip (stub written,
+  titles regenerated in the same invocation, duplicate id and unknown room
+  refused with exit 1, concept path works), probe entries removed and the
+  catalogue restored to eleven empty arrays; `npm run lint`, `npm test`
+  **175/175**, `npm run build` green (entry 322.08 kB / 102.18 kB gz —
+  matches the report).
+
+### Final audit — env config, gates, navigation (2026-12-06)
+
+- [x] **Preserved** all Stage 5/6 behaviour; no features rebuilt. Foyer stays
+  name-only (13 room titles, zero `.room-index__meta` nodes); section ledes
+  still come from `rooms.ts` (`RoomScaffold`); catalogue arrays still empty.
+- [x] **Collaborations API host** already env-driven: `VITE_EXCHANGE_API_BASE`
+  (`lib/exchangeApi.ts`), default same-origin `/api/exchange` — no invented
+  absolute endpoint. Dev/preview proxy keeps `EXCHANGE_PROXY_TARGET`.
+  Documented in `.env.example`, root README and DEPLOY.md.
+- [x] **Passphrases out of source** — `lib/owner.ts` / `lib/members.ts` read
+  `VITE_OWNER_PASSPHRASE` / `VITE_MEMBER_PASSPHRASE` at build time; the old
+  `reading-salon` / `members` literals are gone. Unset → fail closed, gates
+  show a "not configured" notice and disable submit. `PassphraseGate` gained
+  `configured` / `notConfiguredMessage`; `OwnerGate` mirrors it. New
+  `src/lib/gates.test.ts` (5 cases). **No credentials invented.**
+- [x] **Navigation / access / routes verified** (curl + headless Chromium
+  against `vite preview`): `/members-library` + alias `/private-study` show
+  the members gate; `/collaborations` + alias `/exchange` and screens
+  (`questions`, `counterarguments`, `correspondence`, `respond/…`) render;
+  `/unfinished` shows the owner gate; `/admin/exchange` 200; unknown slug
+  shows the reserved "not in the archive" sheet; foyer links to both rooms;
+  TOC lists both (TOC keeps descriptions — homepage does not). Bundle has no
+  `reading-salon` literal; `/api/exchange` lives in the lazy exchange chunks.
+- [x] **Verification**: `npx tsc -b`, `npm run lint`, `npm test` **180/180**,
+  `npm run build` green (entry 322.18 kB / 102.20 kB gz). Route smoke: 17
+  paths 200. Headless pass: 30/30 meaningful checks (2 script false negatives
+  confirmed benign); only console noise is the expected 502 from the
+  Collaborations probe with no API running.
+- [ ] **Blocked on author**: real `VITE_*_PASSPHRASE` values, production API
+  URL (if any), `EXCHANGE_ADMIN_PASSWORD` for the API host, and all content
+  under `content/entries/`.
+
+---
+
 ## Remaining Work
 
 - [ ] **Publish real content.** Every array under `src/content/entries/` is
   intentionally empty (11 files); every room shows a labelled empty state.
-  Add only original work. `npm test` will catch a dangling `related[]` ref.
-- [ ] **The Exchange has no host.** `render.yaml` and `vercel.json` deploy the
-  site statically, so `npm run exchange` only runs on a machine that has it.
-  Decide whether to host the API somewhere, or leave the site in its honest
-  "not connected" state.
+  Add only original work — `npm run new-entry -- <room> "Title"` scaffolds a
+  draft stub in the right file. `npm test` will catch a dangling `related[]`
+  ref or a drifted title index.
+- [ ] **Collaborations (The Exchange) has no host.** `render.yaml` and
+  `vercel.json` deploy the site statically, so `npm run exchange` only runs
+  on a machine that has it. Decide whether to host the API somewhere, or
+  leave the site in its honest "not connected" state. When you have a real
+  URL, set `VITE_EXCHANGE_API_BASE` at build time (see `.env.example`) —
+  do not invent an endpoint.
 - [x] **Performance**: done — per-room code splitting, neighbour/hover/turn
-  preloading, failed-chunk boundary, `docs/BUNDLE_REPORT.md`, and the recorded
-  open item closed: `Reveal` is now CSS + IntersectionObserver and
-  framer-motion is gone from the bundle (−26% first-room JS; see the Stage 3
-  follow-up log above). One open item remains in the report: the content
-  catalogue rides in the entry for synchronous titles — generate a title index
-  at build time when the archive grows.
+  preloading, failed-chunk boundary, `docs/BUNDLE_REPORT.md`, and both open
+  items closed: `Reveal` is now CSS + IntersectionObserver and framer-motion
+  is gone from the bundle (−26% first-room JS; Stage 3 follow-up), and the
+  catalogue no longer rides in the entry — `content/titles.ts` is generated
+  at build time by `npm run titles` (Stage 6; see the log above).
 - [x] **Stage 3 dressing**: done — ambient ornament in all fifteen rooms,
   Marginalia, Cabinet drawers, Books shelf with filters (see the Stage 3 log
   above). Genealogy, Red Thread, Index, Unfinished Archive and Collections
@@ -548,34 +680,54 @@
 ## NEEDS MY INPUT
 
 Nothing below has been invented. Every item is a labelled placeholder waiting
-for the author's own words.
+for the author's own words or secrets.
+
+### Credentials & configuration (not in the repo)
+
+- [ ] **`VITE_OWNER_PASSPHRASE`** — set in `frontend/.env` at build time
+  (`VITE_OWNER_PASSPHRASE=…`). Unset, `/unfinished` stays locked.
+- [ ] **`VITE_MEMBER_PASSPHRASE`** — same, for `/members-library`.
+- [ ] **`VITE_EXCHANGE_API_BASE`** — only when the Collaborations API is
+  hosted somewhere real; default is same-origin `/api/exchange`. Do not
+  invent a URL.
+- [ ] **`EXCHANGE_ADMIN_PASSWORD`** — for the API process only when you run
+  `npm run exchange` in production. Never put it in the frontend.
+- [ ] Which environment owns the moderation password (see Open decisions).
 
 ### Room descriptions (`src/content/rooms.ts`, `TO_SUPPLY`)
 
 - [ ] The Study of Self — description
 - [ ] The Discipline of the Body — description
-- [ ] The Private Study — description
+
+(Members' Library already has its description; the other eleven rooms use
+their own copy.)
 
 ### Empty-state copy marked `TODO: author to supply`
 
 - [ ] Collections — `emptyMessage`
 - [ ] Unfinished Archive — `emptyMessage`
-- [ ] The Exchange — `emptyMessage`
+- [ ] Collaborations — `emptyMessage`
 
 ### Reserved, un-invented
 
 - [ ] About — the biographical note (`about.emptyMessage` says so explicitly)
-- [ ] The Foyer epigraph / featured selection — needs real entries to exist
+- [ ] The Foyer — featured selection and recent list need real entries to exist
 
 ### Open decisions
 
 - [ ] Which rooms the author actually wants to write in. The three protected
-  list rooms (`study-of-self`, `discipline-of-the-body`, `private-study`) and
-  `private-study`'s `collection` binding are wired but empty.
+  list rooms (`study-of-self`, `discipline-of-the-body`, `private-study` →
+  Members' Library) are wired but empty.
 - [ ] Whether the Question Room should ship with any questions at all, or stay
   empty until the author has something to ask.
-- [ ] Where the Exchange API should run in production (see Remaining Work).
+- [ ] Where the Collaborations API should run in production (see Remaining Work).
 - [ ] Whether the moderation password will be set per environment or shared.
+- [x] Gate passphrases are no longer in source. Set
+  `VITE_OWNER_PASSPHRASE` and `VITE_MEMBER_PASSPHRASE` in `frontend/.env`
+  at build time (template: `frontend/.env.example`). Unset, both gates fail
+  closed and say so. **Author must choose the real phrases** — none are
+  invented here. On a static site the value still ships in the JS bundle
+  (latch, not server security).
 
 ---
 
@@ -617,3 +769,12 @@ for the author's own words.
 | 2026-12-02 | framer-motion removed; `Reveal` is CSS + IntersectionObserver (audit Q6/R4, decided with numbers) | Done |
 | 2026-12-03 | Page-turn is a full-screen WebGL curl (lazy chunk); sound removed entirely | Done |
 | 2026-12-04 | Curl shading uses continuous grounded/vLanded terms; no polygonOffset (floor has no depth writes) | Done |
+| 2026-12-06 | Light editorial palette: antique-ivory ground, burgundy and gold structure, saturated pink for display | Approved |
+| 2026-12-06 | Entrance is one ivory screen — pink BARBIE wordmark, gold hairlines, a single Enter control | Approved |
+| 2026-12-06 | Rooms renamed Articles / Collaborations / Members' Library; superseded paths stay as aliases | Approved |
+| 2026-12-06 | Members' Library gated by a tab-scoped passphrase latch, as the Unfinished Archive already is | Approved |
+| 2026-12-06 | Per-piece feedback is an inline response form on published pieces, with a mailto fallback | Approved |
+| 2026-12-06 | Title index generated at build time (`npm run titles` + Vite plugin + drift test); catalogue bodies stay out of the entry | Done |
+| 2026-12-06 | `npm run new-entry` scaffolds draft stubs with a TODO marker — never invents words | Done |
+| 2026-12-06 | Gate passphrases only via `VITE_OWNER_PASSPHRASE` / `VITE_MEMBER_PASSPHRASE` at build; fail closed when unset; no defaults in source | Done |
+| 2026-12-06 | Collaborations API host stays `VITE_EXCHANGE_API_BASE` (default `/api/exchange`); no invented endpoint | Approved |

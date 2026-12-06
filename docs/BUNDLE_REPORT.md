@@ -62,9 +62,9 @@ the price of never paying for a room the reader does not open.
 
 The entry keeps what the shell needs at every moment: `react`, `react-dom`,
 `react-router`, the room registry, the entrance, the page-turn engine, the
-chrome, and the catalogue (the title/description hook resolves piece titles
-synchronously, so the catalogue cannot be deferred without delaying
-`document.title`).
+chrome, and the **title index** (the title/description hook resolves piece
+titles synchronously, so some catalogue data has to stay — see the title-index
+update below for how the bodies got out anyway).
 
 ## Preloading (why the split does not feel like waiting)
 
@@ -153,11 +153,40 @@ gone. A production capture of `.shell` through the app's own `prepareCurl`
 rasterises fully styled (the detached-clone / `getComputedStyle` pitfall is
 fixed by mounting the clone off-screen for the capture).
 
+## Update — build-time title index (2026-12-06)
+
+The catalogue no longer rides in the entry. `content/allEntries.ts` gathers
+the files under `content/entries/`, and `npm run titles`
+(`scripts/generate-titles.ts`, also run at the start of `npm run build` and by
+a Vite plugin on every dev-server start and catalogue edit) writes
+`content/titles.ts` — id, room, slug, title, status, date, standfirst, nothing
+else. The shell's title/announcement hook reads that file; every body is
+imported only by the lazy rooms, so the catalogue becomes a shared async
+chunk (`content-*.js`) the moment a piece exists.
+
+| Measure | Catalogue in entry | Title index | Change |
+| --- | ---: | ---: | ---: |
+| Entry JS (empty archive) | 315.10 kB / 99.98 kB gz | **322.08 kB / 102.18 kB gz** | +6.98 kB raw |
+| `react-*.js` shared chunk | 8.16 kB | — (react sits in the entry) | −8.16 kB |
+| **First paint, JS** | **323.26 kB** | **322.08 kB** | **−1.18 kB, one request fewer** |
+| Whole site, JS only | 570.3 kB | 570.4 kB | ~0 |
+| Entry with a 1.8 kB probe body | +1.8 kB | **+0.12 kB** (the title record) | body lands in `content-*.js` |
+
+Notes:
+
+- The entry's sourcemap holds 44 modules; the only content modules in it are
+  `rooms.ts`, `site.ts` and `titles.ts`. `content/index.ts`, `allEntries.ts`
+  and every file under `entries/` are gone from it.
+- React moving into the entry (it used to be its own8.16 kB chunk) is what
+  makes the raw entry number look larger; first paint is smaller and has one
+  fewer request, and the whole site is unchanged.
+- Freshness is enforced three ways: `npm run titles`, the Vite plugin, and
+  `src/content/titles.test.ts` (which fails if the committed file differs
+  from what the source renders, or if any record and any catalogue item
+  disagree).
+
 ## Open items
 
-- **The content catalogue rides in the entry** for synchronous titles. When the
-  archive grows, generate a title index (id/slug/title/summary) at build time
-  and let the full catalogue become a shared async chunk.
 - CSS is still one 113.32 kB file (99.57 kB at the split, +13.75 kB for
   Stage 3's ambient and catalogue sheets). Per-room CSS would only matter if
   the archive's styles keep growing; today the split is not worth the

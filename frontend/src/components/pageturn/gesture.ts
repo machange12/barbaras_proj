@@ -130,13 +130,11 @@ export type TurnGate = {
 
 export function createTurnGate(): TurnGate {
   let buffered = 0;
-  let session: CurlSession | null = null;
   let decision: GateDecision | null = null;
   let resolveWait: ((decision: GateDecision) => void) | null = null;
 
   return {
     attach(next) {
-      session = next;
       if (!decision || decision.commit) next.render(buffered);
     },
     buffer(progress) {
@@ -156,7 +154,3 @@ export function createTurnGate(): TurnGate {
     },
   };
 }
-
-/** Easing each release path settles with — kept here so the pair travels together. */
-export const SETTLE_EASINGS: { commit: EasingFunction; rollback: EasingFunction } | null =
-  null;

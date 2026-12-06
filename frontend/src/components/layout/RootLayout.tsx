@@ -59,7 +59,7 @@ export function RootLayout() {
   }, []);
 
   const shellStyle = {
-    '--room-accent': room?.accent ?? '#c9a45f',
+    '--room-accent': room?.accent ?? '#7d5f2c',
   } as CSSProperties;
 
   return (

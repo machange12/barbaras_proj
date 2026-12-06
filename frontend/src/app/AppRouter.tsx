@@ -8,7 +8,13 @@ import {
 } from 'react-router-dom';
 import { RootLayout } from '../components/layout/RootLayout';
 import { ChunkBoundary } from '../components/ui/ChunkBoundary';
-import { aliasRoutePairs, rooms, type Room, type RoomRender } from '../content/rooms';
+import {
+  aliasRoutePairs,
+  pathForRoom,
+  rooms,
+  type Room,
+  type RoomRender,
+} from '../content/rooms';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import {
   registerPatternLoader,
@@ -100,11 +106,14 @@ const roomRenderLoaders: Record<RoomRender, PageLoader> = {
 for (const room of rooms) {
   registerRoomLoader([room.path, ...room.aliases], roomRenderLoaders[room.render]);
 }
-registerScreenLoader('/exchange', load.exchangeHome);
-registerScreenLoader('/exchange/questions', load.questionRoom);
-registerScreenLoader('/exchange/counterarguments', load.counterarguments);
-registerScreenLoader('/exchange/correspondence', load.correspondence);
-registerPatternLoader((path) => path.startsWith('/exchange/respond/'), load.respond);
+/* Collaborations' screens live under the room's canonical path; the pattern
+   loader matches the same prefix the canonical path produces. */
+const exchangeRoot = pathForRoom('exchange');
+registerScreenLoader(exchangeRoot, load.exchangeHome);
+registerScreenLoader(`${exchangeRoot}/questions`, load.questionRoom);
+registerScreenLoader(`${exchangeRoot}/counterarguments`, load.counterarguments);
+registerScreenLoader(`${exchangeRoot}/correspondence`, load.correspondence);
+registerPatternLoader((path) => path.startsWith(`${exchangeRoot}/respond/`), load.respond);
 registerReadingLoader(load.reading);
 
 /* --- routes -------------------------------------------------------------- */

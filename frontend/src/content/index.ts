@@ -1,14 +1,4 @@
-import { collections } from './entries/collections';
-import { concepts as conceptCatalogue } from './entries/concepts';
-import { creativeWork } from './entries/creativeWork';
-import { disciplineOfBody } from './entries/disciplineOfBody';
-import { essays } from './entries/essays';
-import { library } from './entries/library';
-import { notes } from './entries/notes';
-import { privateStudy } from './entries/privateStudy';
-import { questions } from './entries/questions';
-import { studyOfSelf } from './entries/studyOfSelf';
-import { unfinished as unfinishedEntries } from './entries/unfinished';
+import { allArchiveConcepts, allArchiveItems } from './allEntries';
 import type { ArchiveItem, Concept, RoomId } from './types';
 
 export { site } from './site';
@@ -20,30 +10,23 @@ export type {
   MarginalNote,
   RelatedRef,
   RoomId,
+  TitleRecord,
 } from './types';
 
 /**
- * The catalogue: every file under `content/entries/` gathered here, plus the
- * selectors the rooms, the reading view and the relationship features read.
- * Selectors take an optional `source` so tests can run them against fixtures;
- * every call site in the app uses the archive's own arrays.
+ * The catalogue — `content/allEntries.ts` gathers every file under
+ * `content/entries/` — plus the selectors the rooms, the reading view and the
+ * relationship features read. Selectors take an optional `source` so tests can
+ * run them against fixtures; every call site in the app uses the archive's own
+ * arrays.
+ *
+ * Nothing in the shell imports this module: the route title and announcement
+ * read the generated `content/titles.ts` instead, which is what keeps the
+ * bodies out of the entry chunk (see `docs/BUNDLE_REPORT.md`).
  */
 
-const catalogue: readonly ArchiveItem[] = [
-  ...essays,
-  ...notes,
-  ...library,
-  ...collections,
-  ...creativeWork,
-  ...studyOfSelf,
-  ...disciplineOfBody,
-  ...privateStudy,
-  ...unfinishedEntries,
-  ...questions,
-];
-
-export const allItems: readonly ArchiveItem[] = catalogue;
-export const allConcepts: readonly Concept[] = conceptCatalogue;
+export const allItems: readonly ArchiveItem[] = allArchiveItems;
+export const allConcepts: readonly Concept[] = allArchiveConcepts;
 
 /* Dev only: every structural mistake in the archive is reported to the
    console as soon as the app starts. Build strips the branch. */
@@ -65,6 +48,27 @@ export function isPublished(item: ArchiveItem): boolean {
 /** Drafts and anything catalogued in the Unfinished Archive. */
 export function isUnfinished(item: ArchiveItem): boolean {
   return item.status === 'draft' || item.room === 'unfinished';
+}
+
+/**
+ * Rooms whose pieces stay inside their own room: the Members' Library keeps
+ * its exclusive articles, reflections and reading materials apart from the
+ * public catalogue, and the private archive keeps drafts and unfinished work
+ * for its owner. Everything else may surface in the Foyer and the Index.
+ */
+const EXCLUSIVE_ROOMS: ReadonlySet<RoomId> = new Set(['private-study', 'unfinished']);
+
+/** True for a piece that belongs to an exclusive room. */
+export function isExclusivePiece(item: ArchiveItem): boolean {
+  return EXCLUSIVE_ROOMS.has(item.room);
+}
+
+/**
+ * What the public aggregates (Foyer "Selected writing" / "Recent", the Index)
+ * may list: published work from the open rooms.
+ */
+export function isPublicPiece(item: ArchiveItem): boolean {
+  return isPublished(item) && !isExclusivePiece(item);
 }
 
 /** What a room lists: its own published work — or, for the Unfinished Archive, everything unfinished. */
@@ -115,15 +119,15 @@ export function getRecentEntries(
   limit = 5,
   source: readonly ArchiveItem[] = allItems,
 ): ArchiveItem[] {
-  return [...source].filter(isPublished).sort(byDateDescending).slice(0, limit);
+  return [...source].filter(isPublicPiece).sort(byDateDescending).slice(0, limit);
 }
 
 export function getFeaturedEntry(
   source: readonly ArchiveItem[] = allItems,
 ): ArchiveItem | undefined {
-  const published = source.filter(isPublished);
+  const publicPieces = source.filter(isPublicPiece);
   return (
-    published.find((entry) => entry.featured) ?? getRecentEntries(1, published)[0]
+    publicPieces.find((entry) => entry.featured) ?? getRecentEntries(1, publicPieces)[0]
   );
 }
 

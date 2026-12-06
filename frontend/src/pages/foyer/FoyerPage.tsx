@@ -5,39 +5,36 @@ import { EmptyState } from '../../components/editorial/EmptyState';
 import { FeaturedEntry } from '../../components/editorial/FeaturedEntry';
 import { Reveal } from '../../components/ui/Reveal';
 import { getFeaturedEntry, getRecentEntries, site } from '../../content';
-import { getRoom, pathForSlug, rooms } from '../../content/rooms';
+import { getRoom, pathForSlug, publicRooms } from '../../content/rooms';
 
 function RoomSection({
   kicker,
   title,
-  lede,
   children,
 }: {
   kicker: string;
   title: string;
-  lede?: string;
   children: ReactNode;
 }) {
   return (
     <section>
       <p className="kicker">{kicker}</p>
       <h2 className="room__section-title mt-3">{title}</h2>
-      {lede ? <p className="room__lede mt-3">{lede}</p> : null}
       <div className="mt-7">{children}</div>
     </section>
   );
 }
 
-/** The Foyer: the way in — the masthead, what was chosen, and every room. */
+/** The Foyer: what is written, then the names of the rooms it sits in. */
 export function FoyerPage() {
   const featured = getFeaturedEntry();
   const foyerOrnament = getRoom('foyer')?.ornament ?? 'lamplight';
   const recent = getRecentEntries(6)
     .filter((entry) => entry.slug !== featured?.slug)
     .slice(0, 4);
-  const roomLinks = rooms.filter((room) => room.id !== 'foyer');
-  const roomNames = roomLinks.map((room) => room.navLabel).join(' · ');
+  const roomLinks = publicRooms().filter((room) => room.id !== 'foyer');
   const roomCount = roomLinks.length;
+  const hasWork = Boolean(featured) || recent.length > 0;
 
   return (
     <div className="room" data-room="foyer">
@@ -46,53 +43,53 @@ export function FoyerPage() {
         <div className="room__inner">
           <header>
             <p className="kicker">{site.tagline}</p>
-            <h1 className="room__title room__title--masthead mt-3">{site.masthead}</h1>
-            <p className="room__lede mt-6">{site.epigraph}</p>
-            <p className="meta mt-6 text-ivory/60">{roomNames}</p>
+            <h1 className="room__title room__title--masthead mt-4">{site.masthead}</h1>
           </header>
 
           <hr className="room__rule" />
 
-          <Reveal>
-            <RoomSection kicker="Selected writing" title="What is open at the moment.">
-              {featured ? (
-                <FeaturedEntry entry={featured} />
-              ) : (
-                <EmptyState message={site.tagline} title="The first page is blank." />
-              )}
-            </RoomSection>
-          </Reveal>
-
-          {recent.length > 0 ? (
+          {hasWork ? (
             <>
-              <hr className="room__rule" />
-              <RoomSection kicker="Recent" title="Set down lately.">
-                <ul className="room-recent">
-                  {recent.map((entry) => (
-                    <li key={entry.slug}>
-                      <Link
-                        className="room-recent__link"
-                        data-entry-slug={entry.slug}
-                        to={pathForSlug(entry.room, entry.slug)}
-                      >
-                        <span className="room-recent__title">{entry.title}</span>
-                        <ArrowUpRight aria-hidden="true" size={16} strokeWidth={1.4} />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </RoomSection>
+              <Reveal>
+                <RoomSection kicker="Selected writing" title="What is open at the moment.">
+                  {featured ? (
+                    <FeaturedEntry entry={featured} />
+                  ) : (
+                    <EmptyState message={site.tagline} title="The first page is blank." />
+                  )}
+                </RoomSection>
+              </Reveal>
+
+              {recent.length > 0 ? (
+                <>
+                  <hr className="room__rule" />
+                  <RoomSection kicker="Recent" title="Set down lately.">
+                    <ul className="room-recent">
+                      {recent.map((entry) => (
+                        <li key={entry.slug}>
+                          <Link
+                            className="room-recent__link"
+                            data-entry-slug={entry.slug}
+                            to={pathForSlug(entry.room, entry.slug)}
+                          >
+                            <span className="room-recent__title">{entry.title}</span>
+                            <ArrowUpRight aria-hidden="true" size={16} strokeWidth={1.4} />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </RoomSection>
+                </>
+              ) : null}
             </>
-          ) : null}
+          ) : (
+            <EmptyState message={site.tagline} title="The first page is blank." />
+          )}
 
           <hr className="room__rule" />
 
           <Reveal>
-            <RoomSection
-              kicker="The rooms"
-              title={`${roomCount} rooms of the archive.`}
-              lede="Each holds a different kind of attention. Enter where the work asks you to begin."
-            >
+            <RoomSection kicker="The rooms" title={`${roomCount} rooms of the archive.`}>
               <div className="room-index">
                 {roomLinks.map((room) => (
                   <Link className="room-index__item" key={room.id} to={room.path}>
@@ -101,7 +98,6 @@ export function FoyerPage() {
                     </span>
                     <span className="room-index__body">
                       <span className="room-index__title">{room.title}</span>
-                      <span className="room-index__meta">{room.description}</span>
                     </span>
                     <span aria-hidden="true" className="room-index__mark">
                       →

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { rooms, type Room } from '../../content/rooms';
+import { publicRooms, type Room } from '../../content/rooms';
 
 /**
- * The book's table of contents: every room, opened from the chrome, closed with
- * Escape, the backdrop, or the close control, and always returned focus to the
- * button that opened it.
+ * The book's table of contents: every public room, opened from the chrome,
+ * closed with Escape, the backdrop, or the close control, and always returned
+ * focus to the button that opened it. The owner-only archive joins the list
+ * only once its passphrase gate has been opened in this tab.
  */
 export function RoomIndexOverlay({
   activeRoom,
@@ -17,6 +18,7 @@ export function RoomIndexOverlay({
   const [closing, setClosing] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
+  const rooms = publicRooms();
 
   useEffect(() => {
     restoreRef.current = document.activeElement as HTMLElement | null;
@@ -87,8 +89,8 @@ export function RoomIndexOverlay({
 
       <div className="toc__body">
         <p className="toc__note">
-          {rooms.length} rooms in one book. Turn pages with the arrows, a sideways
-          swipe, or the arrow keys.
+          {rooms.length} rooms in one book. Turn the pages by dragging or swiping
+          sideways, or with the arrow keys.
         </p>
 
         <div className="room-index">

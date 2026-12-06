@@ -34,7 +34,7 @@ export function GenealogyPage() {
 
   return (
     <div className="feature">
-      <p className="meta text-ivory/55">
+      <p className="meta text-ink/75">
         {groups.length} {groups.length === 1 ? 'concept' : 'concepts'} ·{' '}
         {graph.edges.length} {graph.edges.length === 1 ? 'connection' : 'connections'}
       </p>
@@ -59,20 +59,20 @@ export function GenealogyPage() {
                       {href ? (
                         <Link to={href}>{link.label}</Link>
                       ) : (
-                        <span className="text-ivory/70">{link.label}</span>
+                        <span className="text-ink/80">{link.label}</span>
                       )}
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <p className="meta text-ivory/45">Nothing linked to it yet.</p>
+              <p className="meta text-ink/80">Nothing linked to it yet.</p>
             )}
           </li>
         ))}
       </ul>
 
-      <p className="meta mt-10 text-ivory/45">
+      <p className="meta mt-10 text-ink/80">
         {connected} of {graph.nodes.length} records are connected.
       </p>
     </div>

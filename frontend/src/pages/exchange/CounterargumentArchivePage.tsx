@@ -76,7 +76,7 @@ export function CounterargumentArchivePage() {
 
   return (
     <div className="feature">
-      <p className="meta text-ivory/55">
+      <p className="meta text-ink/75">
         {items.length} published {items.length === 1 ? 'counterargument' : 'counterarguments'}
       </p>
 

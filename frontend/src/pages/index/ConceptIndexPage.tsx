@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '../../components/editorial/EmptyState';
-import { allConcepts, allItems, getConcepts, isPublished } from '../../content';
+import { allConcepts, allItems, getConcepts, isPublicPiece, isPublished } from '../../content';
 import { getRoom, pathForSlug } from '../../content/rooms';
 import { FeatureRoom } from '../room/RoomScaffold';
 
@@ -21,7 +21,7 @@ export function ConceptIndexPage() {
   const [scope, setScope] = useState<'all' | 'concepts' | 'pieces'>('all');
 
   const concepts = useMemo(() => getConcepts(allConcepts), []);
-  const pieces = useMemo(() => allItems.filter(isPublished), []);
+  const pieces = useMemo(() => allItems.filter(isPublicPiece), []);
 
   const needle = query.trim().toLowerCase();
 
@@ -156,11 +156,11 @@ export function ConceptIndexPage() {
         </>
       )}
 
-      <p className="meta mt-10 text-ivory/45">
+      <p className="meta mt-10 text-ink/80">
         {allConcepts.length} concepts · {pieces.length} published pieces ·{' '}
         {allItems.filter((item) => !isPublished(item)).length} unfinished
       </p>
-      <p className="meta mt-3 text-ivory/45">
+      <p className="meta mt-3 text-ink/80">
         Every concept also appears in Intellectual Genealogy and The Red Thread.
       </p>
     </div>

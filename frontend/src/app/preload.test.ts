@@ -26,9 +26,9 @@ function tracker() {
 describe('preloadPath', () => {
   it('warms a room from its canonical path', () => {
     const { calls, loader } = tracker();
-    registerRoomLoader(['/essays'], loader('essays'));
-    preloadPath('/essays');
-    expect(calls).toEqual(['essays']);
+    registerRoomLoader(['/articles'], loader('articles'));
+    preloadPath('/articles');
+    expect(calls).toEqual(['articles']);
   });
 
   it('warms the canonical loader from an alias path', () => {
@@ -40,7 +40,7 @@ describe('preloadPath', () => {
 
   it('ignores a path with no registered room', () => {
     const { calls, loader } = tracker();
-    registerRoomLoader(['/essays'], loader('essays'));
+    registerRoomLoader(['/articles'], loader('articles'));
     preloadPath('/nope');
     expect(calls).toEqual([]);
   });
@@ -72,25 +72,25 @@ describe('preloadPath', () => {
 
   it('warms the room and the reading view for a deep link', () => {
     const { calls, loader } = tracker();
-    registerRoomLoader(['/essays'], loader('essays'));
+    registerRoomLoader(['/articles'], loader('articles'));
     registerReadingLoader(loader('reading'));
-    preloadPath('/essays/some-slug');
-    expect(calls).toEqual(['essays', 'reading']);
+    preloadPath('/articles/some-slug');
+    expect(calls).toEqual(['articles', 'reading']);
   });
 
-  it('warms an Exchange screen and its room frame, never the reading view', () => {
+  it('warms a Collaborations screen and its room frame, never the reading view', () => {
     const { calls, loader } = tracker();
-    registerRoomLoader(['/exchange'], loader('exchange'));
-    registerScreenLoader('/exchange/questions', loader('questions'));
+    registerRoomLoader(['/collaborations'], loader('collaborations'));
+    registerScreenLoader('/collaborations/questions', loader('questions'));
     registerReadingLoader(loader('reading'));
-    preloadPath('/exchange/questions');
-    expect(calls).toEqual(['questions', 'exchange']);
+    preloadPath('/collaborations/questions');
+    expect(calls).toEqual(['questions', 'collaborations']);
   });
 
   it('warms a pattern screen such as the respond form', () => {
     const { calls, loader } = tracker();
-    registerPatternLoader((path) => path.startsWith('/exchange/respond/'), loader('respond'));
-    preloadPath('/exchange/respond/essays/some-slug');
+    registerPatternLoader((path) => path.startsWith('/collaborations/respond/'), loader('respond'));
+    preloadPath('/collaborations/respond/articles/some-slug');
     expect(calls).toEqual(['respond']);
   });
 });
@@ -100,22 +100,22 @@ describe('preloadAdjacentPaths', () => {
     const { calls, loader } = tracker();
     registerRoomLoader(['/'], loader('foyer'));
     registerRoomLoader(['/notes'], loader('notes'));
-    preloadAdjacentPaths('/essays');
+    preloadAdjacentPaths('/articles');
     expect(calls).toEqual(['foyer', 'notes']);
   });
 
   it('warms the next room from the Foyer (zero path segments)', () => {
     const { calls, loader } = tracker();
-    registerRoomLoader(['/essays'], loader('essays'));
+    registerRoomLoader(['/articles'], loader('articles'));
     preloadAdjacentPaths('/');
-    expect(calls).toEqual(['essays']);
+    expect(calls).toEqual(['articles']);
   });
 
   it('warms from a reading-view deep link', () => {
     const { calls, loader } = tracker();
     registerRoomLoader(['/'], loader('foyer'));
     registerRoomLoader(['/notes'], loader('notes'));
-    preloadAdjacentPaths('/essays/some-slug');
+    preloadAdjacentPaths('/articles/some-slug');
     expect(calls).toEqual(['foyer', 'notes']);
   });
 
@@ -129,7 +129,7 @@ describe('preloadAdjacentPaths', () => {
 
   it('warms nothing for an unknown path', () => {
     const { calls, loader } = tracker();
-    registerRoomLoader(['/essays'], loader('essays'));
+    registerRoomLoader(['/articles'], loader('articles'));
     preloadAdjacentPaths('/nope');
     expect(calls).toEqual([]);
   });
