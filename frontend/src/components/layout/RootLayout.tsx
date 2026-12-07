@@ -68,7 +68,7 @@ export function RootLayout() {
         Skip to content
       </a>
 
-      <RoomChrome onIndex={() => setIndexOpen(true)} room={room} />
+      <RoomChrome onIndex={() => setIndexOpen(true)} />
 
       <main className="shell__main">
         <PageTurnStage onDisplayPath={setDisplayPath}>{outlet}</PageTurnStage>

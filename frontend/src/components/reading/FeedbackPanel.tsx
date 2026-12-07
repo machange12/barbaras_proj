@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { isPublished, type ArchiveItem } from '../../content';
-import { site } from '../../content/site';
 import { SubmissionForm } from '../../pages/exchange/SubmissionForm';
 
 /**
  * Per-piece feedback, at the foot of a published work: one line that opens
- * the response form in place, and the archive's own address for anyone who
- * would rather write a letter. Nothing appears publicly until it is approved,
- * and drafts carry no feedback form at all.
+ * the response form in place. Nothing appears publicly until it is approved,
+ * and drafts carry no feedback form at all. Correspondence is on About only.
  */
 export function FeedbackPanel({ entry }: { entry: ArchiveItem }) {
   const [open, setOpen] = useState(false);
@@ -34,12 +32,6 @@ export function FeedbackPanel({ entry }: { entry: ArchiveItem }) {
             <span className="reading__connection-kind">
               held for approval before it appears
             </span>
-          </p>
-          <p className="reading__feedback-note">
-            Or write to the archive at{' '}
-            <a className="reading__link reading__link--inline" href={`mailto:${site.contactEmail}`}>
-              {site.contactEmail}
-            </a>
           </p>
         </>
       ) : (

@@ -185,12 +185,34 @@ Notes:
   from what the source renders, or if any record and any catalogue item
   disagree).
 
+## Update — finger-driven turn, board entrance, dark mode (2026-12-07)
+
+Stage 7 keeps the curl lazy and the entry roughly flat: the warm-capture slot
+(`warmSlot.ts`) is deliberately free of `html-to-image` so pointerdown can
+kick a background rasterise without pulling the curl chunk into the main
+bundle. The gesture maths and theme preference live in the entry (they are
+needed before any turn or first paint).
+
+| Measure | Stage 6 | Stage 7 | Change |
+| --- | ---: | ---: | ---: |
+| Entry JS (empty archive) | 322.08 kB / 102.18 kB gz | **328.10 kB / 104.02 kB gz** | +6.02 kB / +1.84 kB gz |
+| `curl-*.js` (lazy) | 22.68 kB / 8.69 kB gz | **26.82 kB / 10.31 kB gz** | +4.14 kB / +1.62 kB gz |
+| CSS | 99.97 kB / 17.66 kB gz | **100.19 kB / 17.67 kB gz** | +0.22 kB |
+
+Notes:
+
+- Entry growth is the gesture module, dark-mode tokens/overrides, theme pref
+  and the book-board entrance markup — all first-paint or first-gesture code.
+- The warm slot itself is a few hundred bytes; the expensive capture stays in
+  the lazy curl chunk behind `import('./curl')`.
+- Whole-site totals and the open CSS item below are unchanged in character:
+  CSS remains one file (~100 kB raw / ~18 kB gz).
+
 ## Open items
 
-- CSS is still one 113.32 kB file (99.57 kB at the split, +13.75 kB for
-  Stage 3's ambient and catalogue sheets). Per-room CSS would only matter if
-  the archive's styles keep growing; today the split is not worth the
-  request.
+- CSS is still one file (100.19 kB / 17.67 kB gz today; 99.57 kB at the
+  split). Per-room CSS would only matter if the archive's styles keep
+  growing; today the split is not worth the request.
 
 ## Reproducing
 

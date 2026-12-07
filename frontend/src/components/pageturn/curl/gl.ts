@@ -144,6 +144,11 @@ void main() {
   float lam = max(dot(lit, uLight), 0.0);
   vec3 col;
 
+  /* Distance from the fold contact line, normalised to page width — drives
+     the crease highlight and the trough AO that sell the bend's depth. */
+  float foldDist = abs(vWorld.x - uEx) / max(uW, 1e-4);
+  float height = vWorld.z / max(uW, 1e-4);
+
   if (front) {
     col = tex.rgb * (0.78 + 0.38 * lam);
     /* 1 while the sheet lies on the page (z ≈ 0), easing to 0 as it lifts
@@ -152,6 +157,17 @@ void main() {
     float grounded = 1.0 - smoothstep(0.0, 0.08 * uW, vWorld.z);
     col *= mix(0.92 + 0.08 * lam, 1.0, grounded);
     col *= 1.0 - shadowAt(vWorld.x) * grounded;
+    /* Trough AO: paper darkens slightly where it rolls into the crease. */
+    float trough = exp(-foldDist * foldDist / 0.004) * (1.0 - grounded);
+    col *= 1.0 - 0.18 * trough;
+    /* Moving crease highlight — a thin specular line that rides the fold
+       as it travels, brightest on the lit side of the bend. */
+    float crease = exp(-foldDist * foldDist / 0.00045);
+    float facing = clamp(dot(normalize(vec3(-uDir, 0.0, 0.6)), uLight) + 0.35, 0.0, 1.0);
+    col += vec3(1.0, 0.98, 0.92) * crease * facing * 0.22 * smoothstep(0.0, 0.02, height + 0.01);
+    /* Soft sheen along the airborne arc — depth cue while held mid-turn. */
+    float arcSheen = smoothstep(0.01, 0.06, height) * (1.0 - smoothstep(0.06, 0.16, height));
+    col += vec3(0.95, 0.93, 0.88) * arcSheen * lam * 0.10;
   } else {
     /* Reverse of the sheet: warm paper, slight show-through of the front. */
     vec3 back = vec3(0.93, 0.89, 0.80) * (0.70 + 0.36 * lam);
@@ -160,6 +176,9 @@ void main() {
     back = mix(back, tex.rgb, 0.07);
     /* Soft AO where the sheet meets the page below. */
     back *= 0.88 + 0.12 * lam;
+    /* Crease shadow on the back face too — keeps the fold readable from
+       either side while the sheet rolls past vertical. */
+    back *= 1.0 - 0.20 * exp(-foldDist * foldDist / 0.001);
     /* Landed region still receives the cast shadow from the fold; vLanded
        eases it in over the last stretch of the band. */
     back *= 1.0 - shadowAt(vWorld.x) * 0.55 * vLanded;

@@ -41,6 +41,10 @@
   color-scheme: light;
 }
 
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 *,
 *::before,
 *::after {
@@ -360,7 +364,7 @@ html[data-hidden='true'] *::after {
 /* Crossfades the brief asks for explicitly: they must still run when motion
    is reduced, so they opt out of the blanket 0.01ms clamp above. */
 html[data-motion='reduced'] .entrance[data-stage='opening'],
-html[data-motion='reduced'] .entrance[data-stage='fading'],
+html[data-motion='reduced'] .entrance[data-stage='done'],
 html[data-motion='reduced'] .reading,
 html[data-motion='reduced'] .room-index {
   animation-duration: var(--dur-base) !important;

@@ -13,7 +13,7 @@ Dev-only dependencies: `vitest` + `jsdom`. Config: `frontend/vitest.config.ts`
 (separate from `vite.config.ts`, so the production build never loads the
 runner). CI runs `npm test` between lint and build.
 
-**180 tests across 11 files.**
+**213 tests across 12 files.**
 
 ### `src/content/validate.test.ts` — content model validation
 
@@ -59,12 +59,17 @@ runner). CI runs `npm test` between lint and build.
 
 ### `src/content/rooms.test.ts` — room registry, router and history logic
 
-- [x] Fifteen rooms, unique ids, contiguous indexes 0–14
+- [x] Fifteen rooms, unique ids, contiguous indexes 0–14; Foyer at 0, Books at
+  6, Collections at 7, Unfinished Archive at 14
 - [x] The seven protected room names appear exactly
+- [x] **Public book order** (`publicRooms()`): the twelve rooms in the brief's
+  order; Collections is `navHidden` and the Books room is titled
+  "Book Collections"
 - [x] Every room has a canonical path, a description and slash-prefixed aliases
 - [x] Every room has a known `ornament`; the motifs are spread across the book
   (not one default); Books renders `shelf`, Collections renders `cabinet`
-- [x] Every alias resolves to its room; **no alias collides with a canonical path**
+- [x] Every alias resolves to its room (incl. `/book-collections`); **no alias
+  collides with a canonical path**
 - [x] `normalizePath`: aliases → canonical, trailing slashes, root, unknown
   paths untouched
 - [x] `isRoomPath`: room level vs reading view (structural; unknown rooms are
@@ -76,12 +81,13 @@ runner). CI runs `npm test` between lint and build.
   non-content rooms
 - [x] `pathForSlug` / `roomHoldsEntries`
 - [x] `aliasRoutePairs` lists every superseded path with its destination
-- [x] `adjacentRoomPath` walks book order; `null` past the ends
-- [x] `roomDistance` / `flipsFor` (cap of 3 leaves)
+- [x] `adjacentRoomPath` walks the public book order (skipping the nav-hidden
+  room); `null` past the ends
+- [x] `roomDistance` / `flipsFor` (cap of 3 leaves; Foyer↔About = 13)
 - [x] `readHistoryIndex` reads `state.idx`, `null` for missing/non-number
 - [x] `directionFor`: forward/equal/null → `+1`, smaller index → `-1`
-- [x] `documentTitleFor`: foyer tagline, About special case, per-room title,
-  not-found fallback
+- [x] `documentTitleFor`: foyer → `BARBIE — The Mysteries of a Philosopher`,
+  every other room and miss → the bare title (no `— BARBIE` suffix)
 
 ### `src/app/preload.test.ts` — neighbour chunk warming
 
@@ -92,6 +98,24 @@ runner). CI runs `npm test` between lint and build.
 - [x] Exchange screens warm their screen/pattern routes
 - [x] Unknown paths warm nothing; a failed prefetch is retried after a delay
   rather than every navigation
+
+### `src/components/pageturn/gesture.test.ts` — finger-driven turn maths
+
+- [x] `gestureSpan` scales with the viewport inside practical bounds;
+  `spanForGrab` shrinks from a grab point so a sweep to the opposite edge
+  finishes the turn, with a 160 px floor
+- [x] `classifyMove`: hold inside the slop box, lock on horizontal-dominant
+  travel, abandon on vertical-dominant (and on a dead-straight diagonal)
+- [x] `directionForDelta` (left = forward), `progressFor` (linear, clamped at
+  both ends, safe on a degenerate span)
+- [x] `velocityOf` / `pushSample`: windowed, sample-capped, zero with <2 samples
+- [x] `shouldCommit`: progress threshold, flick shortcut, no reverse flick and
+  no near-zero hold
+- [x] `commitDuration` / `returnDuration` (far commit takes longer; spring-back
+  scales with distance, clamped 160–420 ms)
+- [x] `createTurnGate`: first release wins, release-before-wait resolves,
+  buffered progress painted on attach, rollback does not chase the finger and
+  stops painting
 
 ### `src/content/graph.test.ts` — relationship data
 
@@ -160,6 +184,11 @@ runner). CI runs `npm test` between lint and build.
 - [x] Blocked storage → in-memory shim still round-trips reads/writes
 - [x] Writes still round-trip through the memory shim when storage is blocked
 - [x] Text size clamped to `[0.8, 2]` on the way to storage
+- [x] Theme defaults to `system`; `setThemePref` persists under `barbie:theme`
+- [x] Unknown stored theme value → `system`
+- [x] `effectiveTheme`: system follows the OS flag; explicit light/dark win
+- [x] `toggleTheme` flips light↔dark under a stubbed `matchMedia` and stops
+  following the OS
 
 ### `src/lib/gates.test.ts` — passphrase latches (env-only, fail closed)
 
@@ -179,26 +208,35 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 
 ### Entrance
 
-- [ ] Cover appears once per session: ivory page, pink BARBIE wordmark, gold
-  hairlines, one **Enter** control; the cover fades away over the foyer
-- [ ] **Escape** enters immediately (the short-viewport fallback for the old
-  "enter without animation" control, which the cover no longer needs)
+- [ ] Cover appears once per session: ivory board, pink BARBIE, italic
+  subtitle *The Mysteries of a Philosopher*, gold frames/corners/spine, one
+  **Enter** control; Enter swings the board open from the left spine over
+  the already-mounted foyer (no separate fade stage)
+- [ ] **Escape** enters immediately; the skip control runs the fast open
+  (520 ms) instead of a separate fade
 - [ ] Focus is trapped on **Enter** while open, handed to `#main-content` after
 - [ ] Footer **Enter again** replays in place and re-sets `barbie:entered`
-- [ ] Reduced motion: crossfade instead of the WebGL sheet; skip still works
+- [ ] Reduced motion: short 280 ms board open (or crossfade path) instead of
+  the WebGL sheet; skip still works
 
 ### Shell and navigation
 
-- [ ] Room chrome shows brand + current room; index overlay opens with
-  `aria-modal`, marks `aria-current`, closes on Escape and on navigation
-- [ ] Page curl: prev/next arrows, Arrow/PageUp/PageDown, sideways swipe
-  (commit and cancel), browser back/forward direction; canvas mounts for the
-  turn, `body[data-turning]` locks input while it runs, and the canvas is
-  removed afterwards
+- [ ] Room chrome shows brand only (no room title); Index / theme / motion
+  controls present; index overlay opens with `aria-modal`, marks
+  `aria-current`, closes on Escape and on navigation, lists the twelve public
+  rooms (no Foyer, no Collections)
+- [ ] Dark mode: chrome toggle writes `html[data-theme='dark']` and
+  `barbie:theme`, survives reload, `theme-color` follows; OS preference
+  applies until you choose
+- [ ] Page curl is finger-driven: drag locks on horizontal intent, the sheet
+  tracks the pointer, release past the threshold (or a flick) commits, short
+  release springs back to the origin room without a second curl; prev/next
+  arrows, Arrow/PageUp/PageDown and browser back/forward still turn
+  automatically; canvas mounts for the turn and is removed afterwards
 - [ ] Reduced motion (or no WebGL): short crossfade leaf instead of the sheet
 - [ ] Each arrival updates `document.title` and the polite live region —
-  including `/collaborations/questions`, `/collaborations/respond/…` and a
-  missing slug (must not say "Page not found" for a real Collaborations screen)
+  bare room titles (no `— BARBIE` suffix); `/collaborations/questions`,
+  `/collaborations/respond/…` and a missing slug stay correct
 - [ ] No horizontal overflow on any of the fifteen rooms
 
 ### Reading view
@@ -211,8 +249,8 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 - [ ] **Connected to this piece** lists the item's neighbours, each linking to
   its reading view or Index anchor
 - [ ] **Responses** block shows the "not connected" notice when the API is down
-- [ ] **Feedback** (published pieces only) opens the response form in place with
-  the archive's address beneath it; drafts carry no feedback form
+- [ ] **Feedback** (published pieces only) opens the response form in place;
+  drafts carry no feedback form (correspondence is on About only)
 
 ### Relationship features
 
@@ -264,7 +302,10 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 
 - [ ] Motion toggle writes `html[data-motion]`; OS reduced-motion still respected
   when the in-app setting is `system`
-- [ ] Every footer/chrome control meets 44 px (index + motion; sound is gone)
+- [ ] Theme toggle writes `html[data-theme]` + `barbie:theme`; OS preference
+  wins until an explicit choice; `theme-color` follows
+- [ ] Every footer/chrome control meets 44 px (index + theme + motion; sound
+  is gone)
 
 ### Content
 

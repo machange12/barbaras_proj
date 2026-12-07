@@ -2,20 +2,20 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { useReducedMotionPref } from '../../lib/prefs';
 import { site } from '../../content/site';
 
-type Stage = 'idle' | 'opening' | 'fading';
+type Stage = 'idle' | 'opening' | 'done';
 
-const OPEN_MS = 420;
-const FADE_MS = 320;
-const FAST_OPEN_MS = 220;
-const FAST_FADE_MS = 200;
-const REDUCED_OPEN_MS = 260;
-const REDUCED_FADE_MS = 200;
+const OPEN_MS = 1100;
+const FAST_OPEN_MS = 520;
+const REDUCED_OPEN_MS = 280;
 
 /**
  * The entrance: a full-screen antique-ivory cover carrying the pink BARBIE
- * wordmark, a hairline of gold, and a single ENTER control. Nothing else.
- * The foyer is revealed underneath as the cover fades, then the cover is
- * removed from the DOM for the rest of the session.
+ * wordmark, "The Mysteries of a Philosopher" beneath it, gold ornamental
+ * borders, and a single ENTER control.
+ *
+ * On ENTER the cover opens like a heavy book board from the left edge —
+ * perspective, a travelling shadow, a continuous ease — revealing the foyer
+ * already mounted underneath. No fade-out alone, no split panels, no doors.
  */
 export function EntranceCover({
   onReveal,
@@ -30,25 +30,19 @@ export function EntranceCover({
   const enterRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (stage === 'idle') return undefined;
+    if (stage !== 'opening') return undefined;
 
-    const timers: number[] = [];
+    onReveal();
+    const openMs = reduced ? REDUCED_OPEN_MS : fast ? FAST_OPEN_MS : OPEN_MS;
+    const timer = window.setTimeout(() => setStage('done'), openMs);
+    return () => window.clearTimeout(timer);
+  }, [stage, reduced, fast, onReveal]);
 
-    if (stage === 'opening') {
-      onReveal();
-      const openMs = reduced ? REDUCED_OPEN_MS : fast ? FAST_OPEN_MS : OPEN_MS;
-      timers.push(window.setTimeout(() => setStage('fading'), openMs));
-    }
-
-    if (stage === 'fading') {
-      const fadeMs = reduced ? REDUCED_FADE_MS : fast ? FAST_FADE_MS : FADE_MS;
-      timers.push(window.setTimeout(onEnter, fadeMs));
-    }
-
-    return () => {
-      timers.forEach((timer) => window.clearTimeout(timer));
-    };
-  }, [stage, reduced, fast, onReveal, onEnter]);
+  useEffect(() => {
+    if (stage !== 'done') return undefined;
+    const timer = window.setTimeout(onEnter, 40);
+    return () => window.clearTimeout(timer);
+  }, [stage, onEnter]);
 
   const enter = useCallback(() => {
     if (stage !== 'idle') return;
@@ -56,9 +50,9 @@ export function EntranceCover({
   }, [stage]);
 
   const enterFast = useCallback(() => {
-    if (stage === 'fading') return;
-    if (stage === 'idle') setFast(true);
-    setStage('fading');
+    if (stage !== 'idle') return;
+    setFast(true);
+    setStage('opening');
   }, [stage]);
 
   const handleKeyDown = useCallback(
@@ -89,24 +83,35 @@ export function EntranceCover({
       onKeyDown={handleKeyDown}
       role="dialog"
     >
-      <span aria-hidden="true" className="entrance__frame" />
+      <div className="entrance__leaf">
+        <span aria-hidden="true" className="entrance__frame" />
+        <span aria-hidden="true" className="entrance__frame entrance__frame--inner" />
+        <span aria-hidden="true" className="entrance__corner entrance__corner--tl" />
+        <span aria-hidden="true" className="entrance__corner entrance__corner--tr" />
+        <span aria-hidden="true" className="entrance__corner entrance__corner--bl" />
+        <span aria-hidden="true" className="entrance__corner entrance__corner--br" />
+        <span aria-hidden="true" className="entrance__spine" />
 
-      <div className="entrance__card">
-        <span aria-hidden="true" className="entrance__rule entrance__rule--top" />
-        <p aria-hidden="true" className="entrance__wordmark">
-          {site.masthead}
-        </p>
-        <span aria-hidden="true" className="entrance__rule" />
-        <button
-          aria-label="Enter the archive"
-          autoFocus
-          className="entrance__enter"
-          onClick={enter}
-          ref={enterRef}
-          type="button"
-        >
-          Enter
-        </button>
+        <div className="entrance__card">
+          <span aria-hidden="true" className="entrance__rule entrance__rule--top" />
+          <p aria-hidden="true" className="entrance__wordmark">
+            {site.masthead}
+          </p>
+          <p aria-hidden="true" className="entrance__subtitle">
+            {site.subtitle}
+          </p>
+          <span aria-hidden="true" className="entrance__rule" />
+          <button
+            aria-label="Enter the archive"
+            autoFocus
+            className="entrance__enter"
+            onClick={enter}
+            ref={enterRef}
+            type="button"
+          >
+            Enter
+          </button>
+        </div>
       </div>
     </div>
   );

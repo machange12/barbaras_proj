@@ -1,23 +1,30 @@
 import { easePage, type EasingFunction } from '../../../lib/easing';
-import { captureShell, warmCaptureFonts } from './capture';
+import {
+  beginWarmCapture,
+  captureShell,
+  invalidateWarmCapture,
+  takeWarmCapture,
+  warmCaptureFonts,
+} from './capture';
 import { createCurlRenderer, type CurlRenderer } from './gl';
 
 /* ---------------------------------------------------------------------------
    The turn itself: one session = one canvas mounted over the viewport for
    the length of a single room-to-room turn.
 
-     prepareCurl       rasterise the outgoing shell, spin up WebGL, paint frame 0
-     mount             push the canvas over the live page (visually identical)
-     captureIncoming   rasterise the shell again — now showing the new room
-     animate           ease 0 → 1, then resolve          (automatic turns)
-     render/settle     drive the sheet by hand            (drag gestures)
-     destroy           remove the canvas, release the GL context
+      prepareCurl       rasterise the outgoing shell (warm bitmap if the
+                        gesture already started one), spin up WebGL, paint
+      mount             push the canvas over the live page (visually identical)
+      captureIncoming   rasterise the shell again — now showing the new room
+      animate           ease 0 → 1, then resolve          (automatic turns)
+      render/settle     drive the sheet by hand            (drag gestures)
+      destroy           remove the canvas, release the GL context
 
    Everything here lives in a lazy chunk; the caller falls back to a plain
    crossfade if any step returns null or rejects.
    --------------------------------------------------------------------------- */
 
-export { warmCaptureFonts };
+export { beginWarmCapture, invalidateWarmCapture, warmCaptureFonts };
 
 export type CurlSession = {
   mount(): void;
@@ -36,12 +43,16 @@ export type CurlSession = {
 export async function prepareCurl(dir: 1 | -1): Promise<CurlSession | null> {
   if (typeof document === 'undefined') return null;
 
-  let outgoing: HTMLCanvasElement;
+  let outgoing: HTMLCanvasElement | null = null;
   try {
-    outgoing = await captureShell();
+    /* Prefer the bitmap the gesture warmed on pointerdown — the common
+       path for finger turns — and only rasterise live when missing. */
+    outgoing = await takeWarmCapture();
+    if (!outgoing) outgoing = await captureShell();
   } catch {
     return null;
   }
+  if (!outgoing) return null;
 
   const canvas = document.createElement('canvas');
   canvas.className = 'pt__gl';
@@ -89,8 +100,10 @@ export async function prepareCurl(dir: 1 | -1): Promise<CurlSession | null> {
         if (aborted) return false;
         renderer?.setIncoming(incoming);
         ready = true;
-        current = 0;
-        renderer?.render(0);
+        /* Repaint at the finger's current progress — never snap to 0.
+           Resetting here made the sheet jump flat the moment the floor
+           arrived mid-drag. */
+        renderer?.render(current);
         return true;
       } catch {
         return false;

@@ -11,7 +11,26 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* Vertical pans scroll the room; horizontal intent is ours. Once a turn
+     gesture locks, [data-drag='1'] upgrades to `none` so the browser cannot
+     steal the finger mid-peel. */
   touch-action: pan-y;
+}
+
+.pt[data-drag='1'] {
+  touch-action: none;
+  /* Kill selection and image-drag ghosts while the sheet is under a finger. */
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grabbing;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pt[data-drag='1'],
+  .pt[data-drag='1'] a,
+  .pt[data-drag='1'] button {
+    cursor: grabbing;
+  }
 }
 
 .pt:focus-visible {

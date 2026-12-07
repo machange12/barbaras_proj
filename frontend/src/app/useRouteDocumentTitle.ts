@@ -29,16 +29,16 @@ export function useRouteDocumentTitle(): void {
   let description: string | undefined = site.description;
 
   if (item) {
-    title = `${item.title} — ${site.masthead}`;
+    title = item.title;
     description = item.summary ?? site.description;
   } else if (reading && !isExchangeScreenPath(location.pathname)) {
     /* A reading-view-shaped path with nothing behind it: a genuine miss. */
-    title = `Page not found — ${site.masthead}`;
+    title = 'Page not found';
   } else if (room) {
     title = documentTitleFor(room, site.masthead);
     description = room.id === 'foyer' ? site.description : room.description;
   } else {
-    title = `Page not found — ${site.masthead}`;
+    title = 'Page not found';
   }
 
   useDocumentTitle(title, description);
@@ -59,5 +59,5 @@ export function useRouteAnnouncement(): string {
   }
 
   const room = getRoom(roomKeyForPath(location.pathname) ?? undefined);
-  return room ? `Now in ${room.title}. ${room.description}` : 'Page not found.';
+  return room ? `Now in ${room.title}.` : 'Page not found.';
 }

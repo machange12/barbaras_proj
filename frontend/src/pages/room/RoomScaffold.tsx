@@ -4,10 +4,11 @@ import { Reveal } from '../../components/ui/Reveal';
 import { getRoom, type Room, type RoomId } from '../../content/rooms';
 
 /**
- * The shared frame every room is set in: breadcrumb, kicker, title, lede, an
+ * The shared frame every room is set in: breadcrumb, kicker, title, an
  * optional navigation strip (Collaborations uses it for its screens), the
- * rule, and whatever the room holds. Room-to-room movement is the book's own
- * page turn — drag, swipe or arrow keys — rather than a pair of buttons.
+ * rule, and whatever the room holds. No lede — room introductions are not
+ * shown inside rooms. Room-to-room movement is the book's own page turn —
+ * drag, swipe or arrow keys — rather than a pair of buttons.
  *
  * Rooms differ only in what they pass as `children`. The reading view is a
  * portal, so routes that need one simply put `<Outlet />` in the children.
@@ -22,7 +23,7 @@ export function RoomScaffold({
   room: Room;
   /** number of pieces in the room, when it has a countable catalogue */
   count?: number;
-  /** strip under the lede — links to a room's own screens */
+  /** strip under the title — links to a room's own screens */
   nav?: ReactNode;
   /** false keeps motion (and the Reveal wrapper) out of complex children */
   wrap?: boolean;
@@ -45,7 +46,6 @@ export function RoomScaffold({
 
           <p className="kicker mt-8">{room.kicker}</p>
           <h1 className="room__title mt-4">{room.title}</h1>
-          <p className="room__lede mt-6">{room.description}</p>
 
           {typeof count === 'number' && count > 0 ? (
             <p className="meta mt-6 text-ink/75">

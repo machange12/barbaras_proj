@@ -10,19 +10,27 @@ optional, zero-dependency Node process serves reader submissions.
 
 ## What It Is
 
-An ivory entrance screen opens into a light, editorial archive of fifteen rooms —
-antique ivory paper, burgundy and gold structure, saturated pink for display. The
-seven protected names — The Foyer, The Study of Self, The Discipline of the Body,
-Members' Library, Intellectual Genealogy, The Red Thread, Unfinished Archive —
-sit alongside plain editorial rooms.
+An ivory entrance screen — pink BARBIE, *The Mysteries of a Philosopher*, gold
+ornamental borders — swings open like a book board into a light editorial
+archive of fifteen rooms: antique ivory paper, burgundy and gold structure,
+saturated pink for display. A chrome control flips the whole site to a deep
+burgundy-black theme (persisted, `prefers-color-scheme` respected until you
+choose). The seven protected names — The Foyer, The Study of Self, The
+Discipline of the Body, Members' Library, Intellectual Genealogy, The Red
+Thread, Unfinished Archive — sit alongside plain editorial rooms.
+
+The public book runs in this order (twelve rooms, the Foyer behind them):
+Articles · The Study of Self · The Discipline of the Body · Creative Writing ·
+Notes · Book Collections · Intellectual Genealogy · The Red Thread ·
+Collaborations · Members' Library · Index · About.
 
 | Route | Room |
 | --- | --- |
 | `/` | The Foyer — the way in |
 | `/articles` | Articles (aliases `/essays`, `/reading-chamber`) |
 | `/notes` | Notes (alias `/observation-room`) |
-| `/books` | Books (alias `/library`) |
-| `/collections` | Collections (alias `/cabinet`) |
+| `/books` | Book Collections (aliases `/library`, `/book-collections`) |
+| `/collections` | Collections (alias `/cabinet`; routable, but kept out of the public book) |
 | `/creative-writing` | Creative Writing (aliases `/creative-work`, `/theatre`) |
 | `/study-of-self` | The Study of Self |
 | `/discipline-of-the-body` | The Discipline of the Body |
@@ -69,7 +77,7 @@ No database, no auth, no paid services. Optional environment variables (see
 
 ```
 frontend/
-  index.html               Document metadata, favicon, noscript fallback
+  index.html               Document metadata, favicon, theme bootstrap, noscript fallback
   public/favicon.svg       Ivory ground, gold hairline, pink letter
   scripts/
     exchange-server.ts     Zero-dependency node:http API (npm run exchange)
@@ -85,7 +93,7 @@ frontend/
       layout/              RootLayout, RoomChrome, RoomIndexOverlay, ShellFooter
       editorial/           EntryList, FeaturedEntry, Markdown, EmptyState
       features/            GraphSvg (Genealogy / Red Thread drawing)
-      pageturn/            PageTurnStage + curl/ (WebGL page curl)
+      pageturn/            PageTurnStage, gesture (finger-driven turn maths), curl/ (WebGL page curl)
       reading/             ReadingView overlay + FeedbackPanel
       ui/                  Reveal, ChunkBoundary
     content/
@@ -240,6 +248,10 @@ deploy — see above.
 - The entrance is one ivory screen with a single **Enter** control; Escape enters
   immediately, and content stays mounted behind an inert overlay so a failed or
   skipped animation can never trap the reader.
+- Light/dark theme: a chrome control writes `html[data-theme]` and the
+  `barbie:theme` preference; an inline script in `index.html` applies it before
+  first paint, and `theme-color` follows. Until you choose, the OS preference
+  wins.
 - The shell announces every arrival through a polite live region; the relationship
   drawings are `aria-hidden` and every connection is also listed as real text.
 - Two tab-scoped passphrase gates (Members' Library, Unfinished Archive).

@@ -7,9 +7,10 @@ import type { CurlSession } from './curl';
 
    A gesture starts on pointerdown. It *locks* once horizontal intent beats
    the slop threshold; a vertical-dominant move abandons it (the page was
-   scrolling, not turning). Locking records a direction, pushes the target
-   room's URL, and from then on the sheet's progress is exactly the finger's
-   advance divided by a clamped viewport span — no autoplay while held.
+   scrolling, not turning). Locking records a direction, picks a span from
+   the grab point so reaching the opposite edge finishes the peel, pushes
+   the target room's URL, and from then on the sheet's progress is exactly
+   the finger's advance divided by that span — no autoplay while held.
 
    On release the turn either *commits* (past a progress threshold, or a
    fast enough flick) or springs back to where it started; the caller turns
@@ -31,6 +32,8 @@ const COMMIT_MAX_MS = 780;
 const RETURN_MIN_MS = 160;
 const RETURN_MAX_MS = 420;
 const FLICK_MAX_V = 4; // px/ms beyond this the flick shortcut is at full speed
+/** Never require a longer sweep than this, even from a far-edge grab. */
+const SPAN_MIN_PX = 160;
 
 export type MoveClass = 'hold' | 'lock' | 'abandon';
 
@@ -40,9 +43,26 @@ export type VelocitySample = { t: number; advance: number };
 /** What the finger decided on release — consumed by the turn effect. */
 export type GateDecision = { commit: boolean; p: number; v: number };
 
-/** How far a full sweep travels, so a short drag still reaches the edge. */
+/**
+ * Default full-sweep length from the viewport alone (used before the
+ * direction is known, and as the upper bound for a grab-point span).
+ * Tuned so the fold tracks the finger at roughly page speed rather than
+ * racing across the sheet in a short half-screen dash.
+ */
 export function gestureSpan(viewportWidth: number): number {
-  return clamp(viewportWidth * 0.5, 200, 640);
+  return clamp(viewportWidth * 0.72, 240, 720);
+}
+
+/**
+ * Span for a gesture that locked at `startX` heading `dir`. Shrinks when
+ * the finger has less room than the default sweep, so dragging to the
+ * opposite screen edge always finishes the turn instead of stalling short
+ * of progress 1. Never below {@link SPAN_MIN_PX}.
+ */
+export function spanForGrab(viewportWidth: number, startX: number, dir: 1 | -1): number {
+  const base = gestureSpan(viewportWidth);
+  const toEdge = dir === 1 ? startX : viewportWidth - startX;
+  return clamp(Math.min(base, Math.max(toEdge, SPAN_MIN_PX)), SPAN_MIN_PX, base);
 }
 
 /**
@@ -64,7 +84,9 @@ export function directionForDelta(dx: number): 1 | -1 {
 /** Sheet progress for a drag of `dx` px since the origin, clamped to 0…1. */
 export function progressFor(dx: number, dir: 1 | -1, span: number): number {
   const advance = dir === 1 ? -dx : dx;
-  return span <= 0 ? 0 : clamp(advance / span, 0, 1);
+  if (span <= 0) return 0;
+  /* `+ 0` normalises -0 so callers/tests see a clean +0 at the origin. */
+  return clamp(advance / span, 0, 1) + 0;
 }
 
 /** Append a sample, dropping any older than the velocity window or surplus. */
@@ -117,7 +139,7 @@ export function returnDuration(progress: number): number {
    sides may arrive in either order, and `release` is idempotent. */
 
 export type TurnGate = {
-  /** Hand the ready sheet over; applies the buffered progress unless the
+  /** Hand the ready sheet over; paints the buffered progress unless the
       finger already released into a rollback (nothing to show). */
   attach(session: CurlSession): void;
   /** Remember the finger's latest progress while the sheet prepares. */
@@ -126,19 +148,34 @@ export type TurnGate = {
   wait(): Promise<GateDecision>;
   /** The finger's side: resolves `wait`, once. */
   release(decision: GateDecision): void;
+  /** True once a session is attached (the stage may skip redundant paints). */
+  attached(): boolean;
 };
 
 export function createTurnGate(): TurnGate {
   let buffered = 0;
   let decision: GateDecision | null = null;
   let resolveWait: ((decision: GateDecision) => void) | null = null;
+  let live: CurlSession | null = null;
+
+  const paint = () => {
+    if (!live) return;
+    /* After a rollback decision the sheet is about to settle to 0 — do not
+       chase the finger anymore (avoids flicker against settle). */
+    if (decision && !decision.commit) return;
+    live.render(buffered);
+  };
 
   return {
     attach(next) {
-      if (!decision || decision.commit) next.render(buffered);
+      live = next;
+      paint();
     },
     buffer(progress) {
       buffered = progress;
+      /* The stage paints the live session on every pointermove for zero-lag
+         tracking; this slot only exists so attach/release can flush the
+         latest frame without waiting on another move event. */
     },
     wait() {
       if (decision) return Promise.resolve(decision);
@@ -149,8 +186,12 @@ export function createTurnGate(): TurnGate {
     release(next) {
       if (decision) return;
       decision = next;
+      if (next.commit) paint();
       resolveWait?.(next);
       resolveWait = null;
+    },
+    attached() {
+      return live !== null;
     },
   };
 }

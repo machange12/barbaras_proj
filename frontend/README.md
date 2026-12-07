@@ -38,11 +38,11 @@ npm run exchange   # Optional: reader-submission API on :8787
 | Path | Purpose |
 | --- | --- |
 | `src/App.tsx` | Wraps the router in `EntranceGate` |
-| `src/components/entrance/` | `EntranceGate` (session memory, inert overlay) + `EntranceCover` (ivory screen, Enter control) |
+| `src/components/entrance/` | `EntranceGate` (session memory, inert overlay) + `EntranceCover` (ivory cover that swings open like a book board) |
 | `src/components/gate/` | `PassphraseGate` for Members' Library and the Unfinished Archive |
 | `src/components/layout/RootLayout.tsx` | Shell: skip link, chrome, page-turn host, footer, live region |
-| `src/components/layout/RoomChrome.tsx` | Brand, current room, index / motion controls |
-| `src/components/pageturn/` | `PageTurnStage` + `curl/` (WebGL page curl, lazy chunk) |
+| `src/components/layout/RoomChrome.tsx` | Brand + index / theme / motion controls (page titles live in the page) |
+| `src/components/pageturn/` | `PageTurnStage`, `gesture` (finger-driven turn maths), `curl/` (WebGL page curl, lazy chunk) |
 | `src/components/editorial/` | `EntryList`, `FeaturedEntry`, `Markdown`, `EmptyState` |
 | `src/components/reading/` | `ReadingView` overlay + `FeedbackPanel` |
 | `src/components/ui/` | `Reveal` (scroll reveal), `ChunkBoundary` (failed-chunk reload) |

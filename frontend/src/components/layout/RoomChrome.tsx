@@ -1,25 +1,26 @@
-import { List, Waves } from 'lucide-react';
+import { List, Moon, Sun, Waves } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { Room } from '../../content/rooms';
-import { toggleReducedMotion, useReducedMotionPref } from '../../lib/prefs';
+import {
+  toggleReducedMotion,
+  toggleTheme,
+  useReducedMotionPref,
+  useThemePref,
+} from '../../lib/prefs';
 
 /**
- * Room chrome: brand, the room you are standing in, and the two persistent
- * controls the brief asks for — room index and motion.
+ * Room chrome: the BARBIE identity alone (page titles live in the page,
+ * beneath it — never repeated here), and the persistent controls — room
+ * index, light/dark theme, motion.
  */
-export function RoomChrome({ room, onIndex }: { room: Room | undefined; onIndex: () => void }) {
+export function RoomChrome({ onIndex }: { onIndex: () => void }) {
+  const theme = useThemePref();
   const reduced = useReducedMotionPref();
 
   return (
     <header className="chrome">
-      <Link aria-label={`${room ? `${room.title} · ` : ''}BARBIE, go to the Foyer`} className="chrome__brand" to="/">
+      <Link aria-label="BARBIE, go to the Foyer" className="chrome__brand" to="/">
         <span aria-hidden="true">BARBIE</span>
       </Link>
-
-      <div className="chrome__room">
-        <span className="chrome__room-kicker">{room?.kicker ?? '404 · Missing page'}</span>
-        <span className="chrome__room-title">{room?.title ?? 'Not found'}</span>
-      </div>
 
       <div className="chrome__actions">
         <button
@@ -30,6 +31,21 @@ export function RoomChrome({ room, onIndex }: { room: Room | undefined; onIndex:
         >
           <List aria-hidden="true" size={14} strokeWidth={1.5} />
           <span className="chrome__btn-label">Index</span>
+        </button>
+
+        <button
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="chrome__btn"
+          onClick={toggleTheme}
+          type="button"
+          title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+        >
+          {theme === 'dark' ? (
+            <Sun aria-hidden="true" size={14} strokeWidth={1.5} />
+          ) : (
+            <Moon aria-hidden="true" size={14} strokeWidth={1.5} />
+          )}
+          <span className="chrome__btn-label">{theme === 'dark' ? 'Light' : 'Dark'}</span>
         </button>
 
         <button

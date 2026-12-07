@@ -2,7 +2,7 @@
 
 ## Project Transformation: The Reading Salon -> BARBIE
 
-**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Stage 4 (WebGL page curl; sound removed) complete. Stage 5 (light editorial palette, room renames, members gate, per-piece feedback) complete. Stage 6 (build-time title index, entry scaffolder) complete. Final audit complete (env-only API host and passphrases, navigation verified). **Blocked on the author:** real content, passphrase values, and any production API endpoint.
+**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Stage 4 (WebGL page curl; sound removed) complete. Stage 5 (light editorial palette, room renames, members gate, per-piece feedback) complete. Stage 6 (build-time title index, entry scaffolder) complete. Stage 7 (finger-driven curl, book-board entrance, dark mode, public book order) complete. Final audit complete (env-only API host and passphrases, navigation verified). **Blocked on the author:** real content, passphrase values, and any production API endpoint.
 
 ---
 
@@ -646,6 +646,82 @@
 
 ---
 
+### Stage 7 — Finger-driven curl, book-board entrance, dark mode, public book (2026-12-07)
+
+- [x] **Finger-driven page turn** — the WebGL curl now tracks the pointer:
+  - `gesture.ts` gained `spanForGrab` (span derived from the grab point so a
+    sweep to the opposite edge finishes the turn, 160 px floor), a wider
+    default `gestureSpan` (0.72·viewport, 240–720), and a `TurnGate` that
+    keeps the live session, paints on attach/commit, and **stops painting
+    after a rollback** so settle never fights the finger.
+  - `PageTurnStage` drives drag → lock → `navigate(target)` → gate attach →
+    finger paints the sheet → release commits (threshold or flick) or springs
+    back to `originPath` with `instantNavRef` (no re-curl). Vertical moves
+    abandon; links/buttons are never captured; `data-drag` upgrades
+    `touch-action` to `none` while a peel is live. Window blur / lost pointer
+    capture cancel cleanly. Arrow keys, side arrows and history still run a
+    short automatic turn.
+  - **Warm capture** — `curl/warmSlot.ts` (chunk-free slot) + `capture.ts`
+    `beginWarmCapture` / `takeWarmCapture`: rasterise the outgoing shell on
+    pointerdown so the sheet appears without paying html-to-image after the
+    URL has moved; token-guarded, invalidated on abandon/land. Capture pixel
+    ratio capped at 1.5 for sub-frame latency.
+  - `curl/index.ts` reuses the warm bitmap in `prepareCurl` and repaints at
+    the finger's current progress when the floor arrives (no snap to 0).
+  - `gl.ts` shading: fold-distance crease highlight, trough AO, arc sheen,
+    and a matching crease shadow on the back face.
+- [x] **Entrance as a book board** — `EntranceCover` stages are
+  `idle → opening → done`: one `.entrance__leaf` swings from the left spine
+  (`rotateY(-78deg)`, travelling shadow, 1100 ms / 520 ms fast / 280 ms
+  reduced) over an already-mounted foyer — no fade-out stage. Gold double
+  frame, four ornamental corners, spine strip, italic subtitle
+  *The Mysteries of a Philosopher* (`site.subtitle`), heavier wordmark.
+  Skip path (fast open) and Escape still work; focus hands to
+  `#main-content`.
+- [x] **Dark mode** — `html[data-theme='dark']` palette in `tokens.css`
+  (deep burgundy-black ground, ivory ink, brighter pink, gold retained) plus
+  shell/chrome/footer/entrance overrides. `prefs.ts`: `theme` pref
+  (`light|dark|system`, `barbie:theme`), `useThemePref`, `effectiveTheme`,
+  `toggleTheme`, `getPrefs`; `useDocumentPrefs` writes `data-theme`,
+  `color-scheme` and `theme-color`. Chrome control (Moon/Sun). Inline
+  bootstrap in `index.html` applies the stored/OS theme before first paint
+  (`color-scheme: light dark`).
+- [x] **Public book order** — `rooms.ts` re-indexed and `publicRooms()` is
+  the twelve-room book: Articles · The Study of Self · The Discipline of the
+  Body · Creative Writing · Notes · **Book Collections** · Intellectual
+  Genealogy · The Red Thread · Collaborations · Members' Library · Index ·
+  About. Foyer is excluded (you are there); Collections is `navHidden`
+  (still routable at `/collections`); the Unfinished Archive joins only
+  once its gate is open. `adjacentRoomPath` / page-turn distance / preload
+  neighbours all walk this order (Foyer↔About = 13). Books title is
+  **Book Collections** (`/book-collections` alias added).
+- [x] **Chrome and copy thinned** — room chrome is brand + Index/theme/
+  motion only (page titles live in the page). `RoomScaffold` no longer
+  prints the room lede; TOC/404/About lists are title-only. Document titles
+  stand alone (`Articles`, not `Articles — BARBIE`); foyer title is
+  `BARBIE — The Mysteries of a Philosopher`. Footer and per-piece feedback
+  no longer repeat the mailto (correspondence lives on About). About's `h1`
+  is the subtitle. Empty-state copy dropped the long PLACEHOLDER paragraphs
+  for short labelled lines (`No essays yet.` etc.).
+- [x] **Tests** — new `components/pageturn/gesture.test.ts` (span, lock,
+  progress, velocity, commit/flick, durations, turn gate); `rooms.test.ts`
+  covers the public book order, nav-hidden Collections, new adjacency and
+  titles; `preload.test.ts` neighbours follow the new order; `prefs.test.ts`
+  gained theme coverage (default, unknown value → system, `effectiveTheme`,
+  `toggleTheme` under a stubbed `matchMedia`) with pure `getPrefs` /
+  `effectiveTheme` helpers so hooks stay out of the suite.
+- [x] **Docs** — README (public book order, Book Collections, dark mode,
+  entrance board), `docs/TEST_CHECKLIST.md` (213 tests, gesture + theme
+  sections, manual pass for the board/chrome), `docs/BUNDLE_REPORT.md`
+  Stage 7 update, frontend README structure notes.
+- [x] **Verification**: `npx tsc -b`, `npm run lint`, `npm test` **213/213**,
+  `npm run build` green (entry 328.10 kB / 104.02 kB gz, CSS 100.19 kB /
+  17.67 kB gz, lazy `curl` 26.82 kB / 10.31 kB gz). Route smoke through
+  `vite preview`: 20 paths (canonical + aliases + 404 + `/admin/exchange`)
+  all 200.
+
+---
+
 ## Remaining Work
 
 - [ ] **Publish real content.** Every array under `src/content/entries/` is
@@ -669,8 +745,9 @@
   Marginalia, Cabinet drawers, Books shelf with filters (see the Stage 3 log
   above). Genealogy, Red Thread, Index, Unfinished Archive and Collections
   were already done earlier.
-- [ ] Optional authoring polish: featured flag, summaries, tags, and
-  reading-time overrides per entry.
+- [x] Optional authoring polish: featured flag, summaries, tags, and
+  reading-time overrides per entry — already on `ArchiveItem` and the
+  `new-entry` stub; no further code needed until content exists.
 - [x] Optional: trim legacy backend entries from the root `.gitignore` —
   done (Python/venv lines removed; only `node_modules/`, `dist/`, `.env`
   remain, plus `.exchange/` in `frontend/.gitignore`).
@@ -699,18 +776,14 @@ for the author's own words or secrets.
 - [ ] The Study of Self — description
 - [ ] The Discipline of the Body — description
 
-(Members' Library already has its description; the other eleven rooms use
-their own copy.)
-
-### Empty-state copy marked `TODO: author to supply`
-
-- [ ] Collections — `emptyMessage`
-- [ ] Unfinished Archive — `emptyMessage`
-- [ ] Collaborations — `emptyMessage`
+(All other rooms ship their own copy. Long PLACEHOLDER empty-state
+paragraphs were replaced with short labelled lines in Stage 7 —
+`No essays yet.`, `No collections yet.`, etc. — so the old
+`TODO: author to supply` empty-message list is closed.)
 
 ### Reserved, un-invented
 
-- [ ] About — the biographical note (`about.emptyMessage` says so explicitly)
+- [ ] About — the biographical note (`emptyTitle` says so explicitly)
 - [ ] The Foyer — featured selection and recent list need real entries to exist
 
 ### Open decisions
@@ -778,3 +851,8 @@ their own copy.)
 | 2026-12-06 | `npm run new-entry` scaffolds draft stubs with a TODO marker — never invents words | Done |
 | 2026-12-06 | Gate passphrases only via `VITE_OWNER_PASSPHRASE` / `VITE_MEMBER_PASSPHRASE` at build; fail closed when unset; no defaults in source | Done |
 | 2026-12-06 | Collaborations API host stays `VITE_EXCHANGE_API_BASE` (default `/api/exchange`); no invented endpoint | Approved |
+| 2026-12-07 | Page turn is finger-driven: grab-point span, warm outgoing capture, gate paints/rollback rules, spring-back restores origin without a re-curl | Done |
+| 2026-12-07 | Entrance opens as one book board from the left spine over the live foyer; subtitle *The Mysteries of a Philosopher* | Approved |
+| 2026-12-07 | Light/dark theme via `html[data-theme]` + `barbie:theme`, OS preference until you choose, chrome toggle, pre-paint bootstrap | Approved |
+| 2026-12-07 | Public book is twelve rooms in the brief's order; Books → Book Collections; Collections `navHidden`; Foyer excluded from `publicRooms()` | Approved |
+| 2026-12-07 | Chrome shows brand only; room ledes and TOC meta lines removed; document titles stand alone without `— BARBIE` | Approved |

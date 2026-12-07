@@ -11,8 +11,8 @@ function replayEntrance() {
 }
 
 /**
- * Compact colophon strip: the copyright line, correspondence and the
- * entrance replay. The rooms themselves live behind the chrome's index mark.
+ * Compact colophon strip: the entrance replay and the copyright line.
+ * Correspondence lives only on the About page.
  */
 export function ShellFooter() {
   const year = new Date().getFullYear();
@@ -27,8 +27,6 @@ export function ShellFooter() {
       >
         Enter again
       </button>
-
-      <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
 
       <span className="shell__footer-spacer" />
 

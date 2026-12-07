@@ -20,36 +20,44 @@ import {
   roomKeyForPath,
   type RoomId,
 } from '../../content/rooms';
+import { easePage, easePageOut } from '../../lib/easing';
 import { hasWebGL } from '../../lib/capabilities';
 import { useReducedMotionPref } from '../../lib/prefs';
 import type { CurlSession } from './curl';
+import { warmSlot } from './curl/warmSlot';
+import {
+  classifyMove,
+  commitDuration,
+  createTurnGate,
+  directionForDelta,
+  progressFor,
+  pushSample,
+  returnDuration,
+  shouldCommit,
+  spanForGrab,
+  velocityOf,
+  type GateDecision,
+  type TurnGate,
+  type VelocitySample,
+} from './gesture';
 
 /* ---------------------------------------------------------------------------
-   Page-turn engine — full-screen page curl.
+   Page-turn engine — full-screen page curl, finger-driven.
 
-   The whole viewport is one sheet of paper. On a room-to-room navigation the
-   outgoing shell is rasterised, a WebGL canvas is mounted over the live page
-   (pixel-identical, so nothing flickers), the router commits the new room
-   underneath, its shell is rasterised as the floor, and the vertex shader
-   bends the outgoing sheet around a cylinder that travels across the screen —
-   curved edge, perspective, cast shadow, lit front and sheen backside. The
-   canvas lives only for the turn; the live DOM carries the site otherwise.
-
-   Turns start from the arrows, a sideways swipe, the arrow keys, the room
-   index, or browser back/forward (direction comes from the history index;
-   the arrows and swipes announce their own intent). While a turn is being
-   prepared or is in flight, navigation is locked and later arrivals either
-   retarget the preparation or cancel the sheet outright — never two turns
-   at once.
+   Drag anywhere on the page: once horizontal intent locks, the target room's
+   URL is pushed and the WebGL sheet's progress tracks the pointer exactly —
+   pause midway and the page underneath shows through. The span is derived
+   from the grab point so the fold sweeps at finger speed and reaching the
+   opposite edge finishes the turn. Release commits past a threshold (or a
+   flick) or springs the sheet back. Arrow keys, the side arrows and browser
+   history still run a short automatic turn.
 
    Reduced motion, a missing WebGL context, or a failed capture fall back to
-   a short crossfade of the old room over the new one. Navigation is never
-   blocked.
+   a short crossfade. Navigation is never blocked.
    --------------------------------------------------------------------------- */
 
 const TURN_MS = 780;
 const FADE_MS = 240;
-const SWIPE_MIN = 56;
 const FRAMES_BEFORE_SWAP = 2;
 
 type View = {
@@ -62,8 +70,28 @@ type View = {
 
 type PendingTurn = {
   adopted: View;
+  /** Where the finger started — restored if the turn springs back. */
+  originPath: string;
   dir: 1 | -1;
   distance: number;
+  /** finger-driven turn: resolve when the gesture releases */
+  gate?: TurnGate;
+};
+
+type DragState = {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startT: number;
+  dir: 1 | -1 | null;
+  locked: boolean;
+  abandoned: boolean;
+  gate: TurnGate | null;
+  samples: VelocitySample[];
+  span: number;
+  target: string | null;
+  /** Path at lock time — where a spring-back returns. */
+  originPath: string;
 };
 
 /** Scroll offset of the room currently on screen, so a fading leaf keeps it. */
@@ -83,11 +111,23 @@ function nextFrames(count: number): Promise<void> {
   });
 }
 
+/** Fire-and-forget warm rasterise of the outgoing shell (lazy curl chunk). */
+function beginWarmCapture(): void {
+  if (warmSlot.inFlight || warmSlot.canvas) return;
+  void import('./curl')
+    .then((module) => module.beginWarmCapture())
+    .catch(() => undefined);
+}
+
+/** Drop any warm bitmap (no-op until the curl chunk has been loaded). */
+function invalidateWarmCapture(): void {
+  warmSlot.clear();
+}
+
 /**
  * Wait until the swapped-in room has actually rendered — not the Suspense
  * fallback (`Setting the page…`). The curl's floor capture must rasterise the
  * real room; capturing the fallback would freeze a blank sheet into the turn.
- * Resolves as soon as the pending sheet is gone, or after `timeoutMs`.
  */
 function waitUntilRoomReady(timeoutMs = 2500): Promise<void> {
   return new Promise((resolve) => {
@@ -122,7 +162,10 @@ export function PageTurnStage({
   const sessionRef = useRef<CurlSession | null>(null);
   const intentDirRef = useRef<1 | -1 | null>(null);
   const warmedRef = useRef(false);
-  const swipeRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const gateRef = useRef<TurnGate | null>(null);
+  /** Spring-back and other force-instant lands: skip the curl on the next adopt. */
+  const instantNavRef = useRef(false);
 
   const [view, setViewState] = useState<View>(() => ({
     key: location.key,
@@ -133,6 +176,7 @@ export function PageTurnStage({
   }));
   const [pending, setPendingState] = useState<PendingTurn | null>(null);
   const [leaf, setLeafState] = useState<{ content: ReactNode; scrollTop: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   viewRef.current = view;
 
@@ -173,10 +217,12 @@ export function PageTurnStage({
       toRoom !== fromRoom &&
       isRoomPath(location.pathname) &&
       isRoomPath(view.pathname);
-    const curlable = roomChange && !reduced && webgl;
+    const instant = instantNavRef.current;
+    instantNavRef.current = false;
+    const curlable = roomChange && !reduced && webgl && !instant;
+    const gate = gateRef.current;
 
     if (sessionRef.current) {
-      /* A turn is already in flight: drop the sheet, land instantly. */
       sessionRef.current.abort();
       sessionRef.current.destroy();
       sessionRef.current = null;
@@ -188,21 +234,29 @@ export function PageTurnStage({
         setLeaf(null, 0);
         setPending({
           adopted,
+          originPath: view.pathname,
           dir,
           distance: roomDistance(fromRoom, toRoom),
+          gate: gate ?? undefined,
         });
       }
-      /* Same target already prepared — keep the old page on screen while
-         the capture finishes. */
     } else if (roomChange && !pendingRef.current) {
-      /* Crossfade fallback: old room fades out over the new one. */
       const scrollTop = stageRef.current ? readScroll(stageRef.current) : 0;
       setLeaf(view.current, scrollTop);
       setView(adopted);
+      if (gate) {
+        /* No WebGL (or an instant land): resolve the finger so the drag does not hang. */
+        gate.release({ commit: true, p: 1, v: 0 });
+        gateRef.current = null;
+      }
     } else {
       if (pendingRef.current) setPending(null);
       setLeaf(null, 0);
       setView(adopted);
+      if (gate) {
+        gate.release({ commit: false, p: 0, v: 0 });
+        gateRef.current = null;
+      }
     }
   }
 
@@ -213,9 +267,6 @@ export function PageTurnStage({
     let cancelled = false;
 
     const landWithFade = () => {
-      /* Swap failed before the sheet went up: adopt the new room under a
-         leaf that fades away, exactly like the reduced-motion path. If the
-         swap already happened, there is nothing left to fade. */
       const stage = stageRef.current;
       const old = viewRef.current;
       if (old && old.key !== pending.adopted.key) {
@@ -236,6 +287,7 @@ export function PageTurnStage({
       session.destroy();
       if (sessionRef.current === session) sessionRef.current = null;
       setPending(null);
+      invalidateWarmCapture();
       const active = document.activeElement;
       if (!active || active === document.body) stageRef.current?.focus();
     };
@@ -252,6 +304,10 @@ export function PageTurnStage({
         }
         if (!session) {
           landWithFade();
+          if (pending.gate) {
+            pending.gate.release({ commit: false, p: 0, v: 0 });
+            if (gateRef.current === pending.gate) gateRef.current = null;
+          }
           return;
         }
 
@@ -265,12 +321,8 @@ export function PageTurnStage({
           return;
         }
 
-        /* Swap the live DOM to the new room — hidden beneath the sheet,
-           which still shows the old one pixel for pixel. */
         setView(pending.adopted);
         await nextFrames(FRAMES_BEFORE_SWAP);
-        /* The room may still be a suspended chunk: wait for real content
-           before rasterising the floor, or the turn reveals a blank sheet. */
         await waitUntilRoomReady();
         if (cancelled || pendingRef.current !== pending) {
           session.abort();
@@ -287,9 +339,38 @@ export function PageTurnStage({
           return;
         }
         if (!captured) {
-          /* Outgoing sheet is up but the floor could not be captured:
-             fade the sheet away to reveal the live room beneath. */
           await finishWith(session, true);
+          if (pending.gate) {
+            pending.gate.release({ commit: false, p: 0, v: 0 });
+            if (gateRef.current === pending.gate) gateRef.current = null;
+          }
+          return;
+        }
+
+        if (pending.gate) {
+          /* Finger-driven: hand the sheet over, paint the buffered progress,
+             wait for release, then settle forward or spring back. */
+          const gate = pending.gate;
+          gate.attach(session);
+          const decision: GateDecision = await gate.wait();
+          if (gateRef.current === gate) gateRef.current = null;
+          if (cancelled) return;
+
+          if (decision.commit) {
+            const duration = commitDuration(decision.p, decision.v);
+            await session.settle(1, duration, easePage);
+            if (cancelled) return;
+            await finishWith(session, false);
+          } else {
+            const duration = returnDuration(decision.p);
+            await session.settle(0, duration, easePageOut);
+            if (cancelled) return;
+            await finishWith(session, false);
+            /* Spring-back: restore the room the finger left, without re-curling. */
+            instantNavRef.current = true;
+            intentDirRef.current = null;
+            navigate(pending.originPath, { replace: true });
+          }
           return;
         }
 
@@ -304,6 +385,10 @@ export function PageTurnStage({
           session.abort();
           session.destroy();
         }
+        if (pending.gate) {
+          pending.gate.release({ commit: false, p: 0, v: 0 });
+          if (gateRef.current === pending.gate) gateRef.current = null;
+        }
         if (!cancelled && pendingRef.current === pending) landWithFade();
       }
     })();
@@ -316,8 +401,12 @@ export function PageTurnStage({
         session.destroy();
         sessionRef.current = null;
       }
+      if (pending.gate) {
+        pending.gate.release({ commit: false, p: 0, v: 0 });
+        if (gateRef.current === pending.gate) gateRef.current = null;
+      }
     };
-  }, [pending, setView, setPending, setLeaf]);
+  }, [pending, setView, setPending, setLeaf, navigate]);
 
   /* A fading crossfade leaf removes itself once the fade has run. */
   useEffect(() => {
@@ -372,29 +461,217 @@ export function PageTurnStage({
     [navigate, targetFor, leaf],
   );
 
-  const handlePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || pendingRef.current || sessionRef.current) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('a, button, input, textarea, select, [contenteditable="true"]')) return;
-    swipeRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+  const endDragVisual = useCallback(() => {
+    dragRef.current = null;
+    setDragging(false);
   }, []);
 
-  const handlePointerUp = useCallback(
+  const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      const start = swipeRef.current;
-      swipeRef.current = null;
-      if (!start || start.pointerId !== event.pointerId) return;
-      const dx = event.clientX - start.x;
-      const dy = event.clientY - start.y;
-      if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-      turnTo(dx < 0 ? 1 : -1);
+      if (reduced || !webgl) return;
+      if (event.button !== 0 || pendingRef.current || sessionRef.current || leaf) return;
+      /* One finger at a time — a second contact must not steal the gesture. */
+      if (dragRef.current) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('a, button, input, textarea, select, [contenteditable="true"]')) {
+        return;
+      }
+      dragRef.current = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        startT: performance.now(),
+        dir: null,
+        locked: false,
+        abandoned: false,
+        gate: null,
+        samples: [],
+        span: 0,
+        target: null,
+        originPath: viewRef.current?.pathname ?? '/',
+      };
+      setDragging(true);
+      /* Start rasterising the outgoing page now so the turn effect can pick
+         the bitmap up the moment the gesture locks — cuts the dead time
+         between pointerdown and a sheet that tracks the finger. */
+      beginWarmCapture();
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        /* capture is a nicety; move/up still fire on the stage */
+      }
     },
-    [turnTo],
+    [reduced, webgl, leaf],
   );
 
-  const handlePointerCancel = useCallback(() => {
-    swipeRef.current = null;
-  }, []);
+  const handlePointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const drag = dragRef.current;
+      if (!drag || drag.pointerId !== event.pointerId || drag.abandoned) return;
+      /* Before lock: another turn owns the stage. After lock: keep tracking
+         even while the sheet prepares — the gate buffers until it attaches. */
+      if (!drag.locked && (pendingRef.current || sessionRef.current)) return;
+
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+
+      if (!drag.locked) {
+        const kind = classifyMove(dx, dy);
+        if (kind === 'abandon') {
+          drag.abandoned = true;
+          invalidateWarmCapture();
+          try {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+          } catch {
+            /* already released */
+          }
+          endDragVisual();
+          return;
+        }
+        if (kind !== 'lock') return;
+
+        const dir = directionForDelta(dx);
+        const target = targetFor(dir);
+        if (!target) {
+          drag.abandoned = true;
+          invalidateWarmCapture();
+          try {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+          } catch {
+            /* already released */
+          }
+          endDragVisual();
+          return;
+        }
+
+        drag.locked = true;
+        drag.dir = dir;
+        drag.target = target;
+        /* Span from the grab point: a sweep to the opposite edge finishes
+           the turn; the fold moves at roughly finger speed. */
+        drag.span = spanForGrab(window.innerWidth, drag.startX, dir);
+        drag.gate = createTurnGate();
+        gateRef.current = drag.gate;
+        intentDirRef.current = dir;
+        preloadPath(target);
+        /* Seed the gate with the progress already under the finger so the
+           first painted frame is not stuck at 0. */
+        drag.gate.buffer(progressFor(dx, dir, drag.span));
+        /* Push the URL; the adopt path starts the sheet and attaches the gate. */
+        navigate(target);
+        return;
+      }
+
+      if (!drag.gate || drag.dir === null) return;
+      const progress = progressFor(dx, drag.dir, drag.span);
+      drag.gate.buffer(progress);
+      /* Live sheet: paint immediately for zero-lag tracking. The gate only
+         stores while unattached; once attached both point at the same
+         session, so a single render here is enough. */
+      sessionRef.current?.render(progress);
+
+      const advance = drag.dir === 1 ? -dx : dx;
+      drag.samples = pushSample(drag.samples, performance.now(), advance);
+    },
+    [navigate, targetFor, endDragVisual],
+  );
+
+  const releaseDrag = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+      const drag = dragRef.current;
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      endDragVisual();
+
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      } catch {
+        /* already released */
+      }
+
+      if (!drag.locked || !drag.gate) {
+        invalidateWarmCapture();
+        return;
+      }
+
+      const dx = event.clientX - drag.startX;
+      const progress =
+        drag.dir !== null ? progressFor(dx, drag.dir, drag.span) : 0;
+      const velocity = cancelled ? 0 : velocityOf(drag.samples);
+      const decision: GateDecision = cancelled
+        ? { commit: false, p: progress, v: 0 }
+        : { commit: shouldCommit(progress, velocity), p: progress, v: velocity };
+
+      /* Keep the gate's buffered progress in sync so attach paints the right
+         frame, and paint the live sheet once at the release position so
+         settle starts under the finger rather than at the last move. */
+      drag.gate.buffer(progress);
+      sessionRef.current?.render(progress);
+      drag.gate.release(decision);
+      if (gateRef.current === drag.gate) gateRef.current = null;
+
+      if (!decision.commit) {
+        const live = sessionRef.current;
+        const waiting = pendingRef.current;
+        if (!live && !waiting) {
+          /* Sheet never came up — spring back ourselves. */
+          instantNavRef.current = true;
+          intentDirRef.current = null;
+          navigate(drag.originPath, { replace: true });
+        }
+        /* Otherwise the turn effect settles to 0 and restores originPath. */
+      }
+    },
+    [navigate, endDragVisual],
+  );
+
+  const handlePointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => releaseDrag(event, false),
+    [releaseDrag],
+  );
+
+  const handlePointerCancel = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => releaseDrag(event, true),
+    [releaseDrag],
+  );
+
+  /* Capture can be revoked by the browser (scroll takeover, window blur
+     switches). Treat it like a cancel so the gesture never hangs open. */
+  const handleLostCapture = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const drag = dragRef.current;
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      releaseDrag(event, true);
+    },
+    [releaseDrag],
+  );
+
+  /* Window blur while a finger is down: same as pointer cancel. */
+  useEffect(() => {
+    if (!dragging) return undefined;
+    const onBlur = () => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      if (drag.locked && drag.gate) {
+        const progress =
+          drag.dir !== null
+            ? progressFor(0, drag.dir, drag.span)
+            : 0;
+        drag.gate.buffer(progress);
+        drag.gate.release({ commit: false, p: progress, v: 0 });
+        if (gateRef.current === drag.gate) gateRef.current = null;
+        if (!sessionRef.current && !pendingRef.current) {
+          instantNavRef.current = true;
+          intentDirRef.current = null;
+          navigate(drag.originPath, { replace: true });
+        }
+      } else {
+        invalidateWarmCapture();
+      }
+      endDragVisual();
+    };
+    window.addEventListener('blur', onBlur);
+    return () => window.removeEventListener('blur', onBlur);
+  }, [dragging, endDragVisual, navigate]);
 
   /* --- keyboard ------------------------------------------------------------- */
 
@@ -428,6 +705,7 @@ export function PageTurnStage({
     <div
       aria-label="Archive pages"
       className="pt"
+      data-drag={dragging ? '1' : '0'}
       data-motion={reduced ? 'reduced' : 'full'}
       id="main-content"
       ref={stageRef}
@@ -435,15 +713,15 @@ export function PageTurnStage({
       tabIndex={-1}
       onPointerCancel={handlePointerCancel}
       onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onLostPointerCapture={handleLostCapture}
     >
       <div
         className="pt__layer pt__layer--under"
         data-idle={turning ? 'false' : 'true'}
         key={view.roomId ?? 'missing'}
       >
-        {/* A room that has not been fetched yet suspends here rather than
-            taking the whole stage down. */}
         <ChunkBoundary>
           <Suspense fallback={pendingSheet}>{view.current}</Suspense>
         </ChunkBoundary>

@@ -99,9 +99,9 @@ describe('preloadAdjacentPaths', () => {
   it('warms both neighbours of a room', () => {
     const { calls, loader } = tracker();
     registerRoomLoader(['/'], loader('foyer'));
-    registerRoomLoader(['/notes'], loader('notes'));
+    registerRoomLoader(['/study-of-self'], loader('study'));
     preloadAdjacentPaths('/articles');
-    expect(calls).toEqual(['foyer', 'notes']);
+    expect(calls).toEqual(['foyer', 'study']);
   });
 
   it('warms the next room from the Foyer (zero path segments)', () => {
@@ -114,17 +114,17 @@ describe('preloadAdjacentPaths', () => {
   it('warms from a reading-view deep link', () => {
     const { calls, loader } = tracker();
     registerRoomLoader(['/'], loader('foyer'));
-    registerRoomLoader(['/notes'], loader('notes'));
+    registerRoomLoader(['/study-of-self'], loader('study'));
     preloadAdjacentPaths('/articles/some-slug');
-    expect(calls).toEqual(['foyer', 'notes']);
+    expect(calls).toEqual(['foyer', 'study']);
   });
 
   it('warms from an alias path', () => {
     const { calls, loader } = tracker();
     registerRoomLoader(['/'], loader('foyer'));
-    registerRoomLoader(['/notes'], loader('notes'));
+    registerRoomLoader(['/study-of-self'], loader('study'));
     preloadAdjacentPaths('/reading-chamber');
-    expect(calls).toEqual(['foyer', 'notes']);
+    expect(calls).toEqual(['foyer', 'study']);
   });
 
   it('warms nothing for an unknown path', () => {

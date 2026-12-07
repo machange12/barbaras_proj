@@ -90,3 +90,92 @@
 :root {
   --reading-scale: 1;
 }
+
+/* =============================================================================
+   Dark mode — html[data-theme='dark']. Saturated pink stays the brand note;
+   surfaces invert to a deep burgundy-black page with readable ivory ink.
+   ============================================================================= */
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  --c-black: #f6f0e3;
+  --c-void: #1a1216;
+  --c-night: #24181d;
+  --c-oxblood: #f0dce2;
+  --c-wine: #f2b8c8;
+  --c-burgundy: #f5c9d4;
+  --c-crimson: #ff8a9a;
+  --c-pink: #ff4d9a; /* brighter pink so the brand stays vivid on dark */
+  --c-dusty-rose: #ff6eaa;
+  --c-deep-blue: #f6f0e3;
+  --c-blue: #e8d5db;
+  --c-blue-soft: #c9aeb8;
+  --c-ivory: #1a1216;
+  --c-parchment: #24181d;
+  --c-paper: #2a1c22;
+  --c-gold: #d4a84b;
+  --c-gold-soft: #c49a42;
+  --c-gold-dim: #e0b85c;
+  --c-ink: #f3ebe0;
+  --c-ink-soft: #d9cfc4;
+  --c-muted: #b0a090;
+  --c-wood: #a89078;
+  --c-wood-light: #c4b09a;
+
+  --room-bg: #1a1216;
+  --room-bg-2: #24181d;
+  --room-fg: #f3ebe0;
+  --room-fg-muted: rgba(243, 235, 224, 0.78);
+  --room-faint: #b0a090;
+  --room-accent: #f2b8c8;
+  --room-accent-2: #ff4d9a;
+  --room-line: rgba(212, 168, 75, 0.28);
+  --room-surface: rgba(42, 28, 34, 0.78);
+  --room-paper: #2a1c22;
+  --room-ink: #f3ebe0;
+}
+
+html[data-theme='dark'] .shell {
+  background: var(--c-ivory);
+  color: var(--c-ink);
+}
+
+html[data-theme='dark'] .chrome {
+  background: linear-gradient(180deg, rgba(36, 24, 29, 0.96), rgba(26, 18, 22, 0.9));
+}
+
+html[data-theme='dark'] .chrome__btn {
+  background: rgba(42, 28, 34, 0.75);
+  color: var(--room-fg-muted);
+}
+
+html[data-theme='dark'] .shell__footer {
+  background: rgba(36, 24, 29, 0.95);
+}
+
+html[data-theme='dark'] .entrance__leaf {
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(255, 77, 154, 0.07), transparent 58%),
+    linear-gradient(90deg, rgba(212, 168, 75, 0.1) 0%, transparent 3%),
+    #1a1216;
+}
+
+html[data-theme='dark'] .entrance__subtitle {
+  color: #f2b8c8;
+}
+
+html[data-theme='dark'] .entrance__enter {
+  border-color: #f2b8c8;
+  color: #f2b8c8;
+}
+
+html[data-theme='dark'] .entrance__enter:hover {
+  background: #f2b8c8;
+  color: #1a1216;
+}
+
+html[data-theme='dark'] .empty-state h2,
+html[data-theme='dark'] .text-wine {
+  color: var(--c-wine);
+}

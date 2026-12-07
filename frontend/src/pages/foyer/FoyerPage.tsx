@@ -25,14 +25,14 @@ function RoomSection({
   );
 }
 
-/** The Foyer: what is written, then the names of the rooms it sits in. */
+/** The Foyer: identity first, then what is written, then the rooms. */
 export function FoyerPage() {
   const featured = getFeaturedEntry();
   const foyerOrnament = getRoom('foyer')?.ornament ?? 'lamplight';
   const recent = getRecentEntries(6)
     .filter((entry) => entry.slug !== featured?.slug)
     .slice(0, 4);
-  const roomLinks = publicRooms().filter((room) => room.id !== 'foyer');
+  const roomLinks = publicRooms();
   const roomCount = roomLinks.length;
   const hasWork = Boolean(featured) || recent.length > 0;
 
@@ -42,8 +42,9 @@ export function FoyerPage() {
       <div className="room__scroll">
         <div className="room__inner">
           <header>
-            <p className="kicker">{site.tagline}</p>
-            <h1 className="room__title room__title--masthead mt-4">{site.masthead}</h1>
+            <h1 className="room__title room__title--masthead">{site.masthead}</h1>
+            <p className="foyer__subtitle mt-4">{site.subtitle}</p>
+            <p className="kicker mt-5">{site.tagline}</p>
           </header>
 
           <hr className="room__rule" />

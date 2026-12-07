@@ -107,7 +107,6 @@ export function RoomIndexOverlay({
               </span>
               <span className="room-index__body">
                 <span className="room-index__title">{room.title}</span>
-                <span className="room-index__meta">{room.description}</span>
               </span>
               <span aria-hidden="true" className="room-index__mark">
                 →

@@ -67,20 +67,28 @@ export function writeStored(key: string, value: string): void {
 export const PREF_KEYS = {
   motion: 'barbie:motion',
   textSize: 'barbie:text-size',
+  theme: 'barbie:theme',
 } as const;
 
 /** 'system' follows the OS setting; 'off' forces reduced motion on. */
 export type MotionPref = 'system' | 'on' | 'off';
+/** 'light' | 'dark' | 'system' follows prefers-color-scheme. */
+export type ThemePref = 'light' | 'dark' | 'system';
 
 export type Prefs = {
   motion: MotionPref;
   textSize: number;
+  theme: ThemePref;
 };
 
-export const DEFAULT_PREFS: Prefs = { motion: 'system', textSize: 1 };
+export const DEFAULT_PREFS: Prefs = { motion: 'system', textSize: 1, theme: 'system' };
 
 function parseMotion(value: string): MotionPref {
   return value === 'on' || value === 'off' ? value : 'system';
+}
+
+function parseTheme(value: string): ThemePref {
+  return value === 'light' || value === 'dark' ? value : 'system';
 }
 
 function parseTextSize(value: string): number {
@@ -93,6 +101,7 @@ function load(): Prefs {
   return {
     motion: parseMotion(readStored(PREF_KEYS.motion, 'system')),
     textSize: parseTextSize(readStored(PREF_KEYS.textSize, '1')),
+    theme: parseTheme(readStored(PREF_KEYS.theme, 'system')),
   };
 }
 
@@ -117,6 +126,11 @@ export function usePrefs(): Prefs {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
+/** Non-hook snapshot of the current preferences (for tests and tooling). */
+export function getPrefs(): Prefs {
+  return prefs;
+}
+
 export function setMotionPref(next: MotionPref): void {
   writeStored(PREF_KEYS.motion, next);
   setPrefs({ ...prefs, motion: next });
@@ -126,6 +140,51 @@ export function setTextSize(size: number): void {
   const clamped = parseTextSize(String(size));
   writeStored(PREF_KEYS.textSize, String(clamped));
   setPrefs({ ...prefs, textSize: clamped });
+}
+
+export function setThemePref(next: ThemePref): void {
+  writeStored(PREF_KEYS.theme, next);
+  setPrefs({ ...prefs, theme: next });
+}
+
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
+function subscribeSystemTheme(listener: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => {};
+  }
+  const query = window.matchMedia(DARK_QUERY);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+}
+
+function systemDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia(DARK_QUERY).matches;
+}
+
+export function useSystemDark(): boolean {
+  return useSyncExternalStore(subscribeSystemTheme, systemDark, () => false);
+}
+
+/** Effective theme: explicit pref, else the OS preference. */
+export function effectiveTheme(theme: ThemePref, systemIsDark: boolean): 'light' | 'dark' {
+  if (theme === 'light') return 'light';
+  if (theme === 'dark') return 'dark';
+  return systemIsDark ? 'dark' : 'light';
+}
+
+export function useThemePref(): 'light' | 'dark' {
+  return effectiveTheme(usePrefs().theme, useSystemDark());
+}
+
+/** Flip between light and dark (an explicit choice; stops following the OS). */
+export function toggleTheme(): void {
+  const current =
+    prefs.theme === 'system' ? (systemDark() ? 'dark' : 'light') : prefs.theme;
+  setThemePref(current === 'dark' ? 'light' : 'dark');
 }
 
 /* ---------------------------------------------------------------------------
@@ -171,14 +230,23 @@ export function toggleReducedMotion(effectiveReduced: boolean): void {
    Environment flags written to <html> so CSS can respond
    --------------------------------------------------------------------------- */
 
-export function useDocumentPrefs(): { reduced: boolean; textSize: number } {
+export function useDocumentPrefs(): { reduced: boolean; textSize: number; theme: 'light' | 'dark' } {
   const prefsValue = usePrefs();
   const reduced = useReducedMotionPref();
+  const theme = useThemePref();
 
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.motion = reduced ? 'reduced' : 'full';
   }, [reduced]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.style.colorScheme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#1a1216' : '#f6f0e3');
+  }, [theme]);
 
   useEffect(() => {
     document.documentElement.style.setProperty('--reading-scale', String(prefsValue.textSize));
@@ -193,5 +261,5 @@ export function useDocumentPrefs(): { reduced: boolean; textSize: number } {
     return () => document.removeEventListener('visibilitychange', sync);
   }, []);
 
-  return { reduced, textSize: prefsValue.textSize };
+  return { reduced, textSize: prefsValue.textSize, theme };
 }

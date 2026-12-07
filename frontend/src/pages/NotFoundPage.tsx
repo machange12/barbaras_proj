@@ -3,7 +3,7 @@ import { publicRooms } from '../content/rooms';
 
 /** 404, in the voice of the book. */
 export function NotFoundPage() {
-  const links = publicRooms().filter((room) => room.id !== 'foyer');
+  const links = publicRooms();
 
   return (
     <div className="room" data-room="missing">
@@ -24,8 +24,7 @@ export function NotFoundPage() {
                 00
               </span>
               <span className="room-index__body">
-                <span className="room-index__title">Foyer</span>
-                <span className="room-index__meta">The entrance hall — every room, and what it holds.</span>
+                <span className="room-index__title">The Foyer</span>
               </span>
               <span aria-hidden="true" className="room-index__mark">
                 →
@@ -39,7 +38,6 @@ export function NotFoundPage() {
                 </span>
                 <span className="room-index__body">
                   <span className="room-index__title">{room.title}</span>
-                  <span className="room-index__meta">{room.description}</span>
                 </span>
                 <span aria-hidden="true" className="room-index__mark">
                   →

@@ -1,18 +1,23 @@
 import { getFontEmbedCSS, toCanvas } from 'html-to-image';
+import { warmSlot } from './warmSlot';
 
 /* ---------------------------------------------------------------------------
    DOM capture for the page-curl sheet.
 
    The whole `.shell` (chrome + room + colophon) is rasterised to a canvas
-   that the WebGL curl then bends. Two details make the snapshot faithful:
+   that the WebGL curl then bends. Three details make the snapshot faithful
+   and fast enough to track a finger:
 
    * scroll offsets — `cloneNode` keeps the layout but not `scrollTop`, and
      html-to-image serialises to a string, so JS state would be lost anyway.
      Every scrolled subtree in the clone gets a paint-only `translateY` on its
      children to reproduce what the reader sees;
    * fonts — the woff2 faces are fetched and base64-inlined once per session
-     and passed back in as `fontEmbedCSS`, so the second capture costs no
-     font work at all.
+     and passed back in as `fontEmbedCSS`, so later captures cost no font
+     work at all;
+   * warm start — `beginWarmCapture` rasterises the *outgoing* shell as soon
+     as a pointer goes down, so the turn effect can reuse that bitmap instead
+     of paying the full html-to-image cost after the URL has already moved.
 
    The room index overlay (`.toc`) is filtered out: it may still be closing
    when the turn begins, and the sheet must carry the page beneath it.
@@ -20,12 +25,19 @@ import { getFontEmbedCSS, toCanvas } from 'html-to-image';
 
 let fontEmbedCss: string | null | undefined;
 
+/** Interactive captures trade a little sharpness for sub-frame latency. */
+const CAPTURE_PIXEL_RATIO_CAP = 1.5;
+
 function shellElement(): HTMLElement | null {
   return document.querySelector<HTMLElement>('.shell');
 }
 
 function excludeNoise(node: Element): boolean {
   return !node.classList?.contains('toc');
+}
+
+function capturePixelRatio(): number {
+  return Math.min(window.devicePixelRatio || 1, CAPTURE_PIXEL_RATIO_CAP);
 }
 
 /** Fetch and cache the inlined font CSS once; safe to call repeatedly. */
@@ -99,16 +111,53 @@ export async function captureShell(): Promise<HTMLCanvasElement> {
     compensateScrolls(shell, clone);
     await warmCaptureFonts();
 
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     return await toCanvas(clone, {
       backgroundColor: '#000000',
       filter: excludeNoise,
       fontEmbedCSS: fontEmbedCss ?? undefined,
-      pixelRatio,
+      pixelRatio: capturePixelRatio(),
       width,
       height,
     });
   } finally {
     clone.remove();
   }
+}
+
+/* --- warm outgoing capture -------------------------------------------------
+   Started on pointerdown (before the gesture locks) so prepareCurl can skip
+   its own rasterise of the page the finger is already on. State lives in
+   warmSlot so the stage can begin/invalidate without importing this module. */
+
+/** Kick off a background capture of the current shell; no-op if one is live. */
+export function beginWarmCapture(): void {
+  if (warmSlot.inFlight) return;
+  const myToken = warmSlot.nextToken();
+  warmSlot.inFlight = captureShell()
+    .then((canvas) => {
+      if (myToken === warmSlot.token) warmSlot.canvas = canvas;
+    })
+    .catch(() => {
+      /* leave the slot empty; prepareCurl falls back to a live capture */
+    })
+    .then(() => {
+      if (myToken === warmSlot.token) warmSlot.inFlight = null;
+    });
+}
+
+/**
+ * Consume the warm bitmap if it is still current, waiting for an in-flight
+ * capture when necessary. Returns null when none is available — the caller
+ * falls back to a synchronous captureShell().
+ */
+export async function takeWarmCapture(): Promise<HTMLCanvasElement | null> {
+  if (warmSlot.inFlight) await warmSlot.inFlight;
+  const canvas = warmSlot.canvas;
+  warmSlot.canvas = null;
+  return canvas;
+}
+
+/** Drop any warm capture (view changed, turn finished, gesture abandoned). */
+export function invalidateWarmCapture(): void {
+  warmSlot.clear();
 }

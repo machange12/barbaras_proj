@@ -282,6 +282,16 @@
   color: var(--c-pink);
 }
 
+.foyer__subtitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 3.2vw, 1.85rem);
+  font-weight: 500;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  color: var(--room-fg);
+}
+
 .room__section-title {
   margin: 0 0 0.75rem;
   font-family: var(--font-display);

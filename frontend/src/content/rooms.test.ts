@@ -12,6 +12,7 @@ import {
   normalizePath,
   parseReadingPath,
   pathForSlug,
+  publicRooms,
   readHistoryIndex,
   roomDistance,
   roomHoldsEntries,
@@ -29,15 +30,39 @@ const PROTECTED_ROOMS = [
   'Unfinished Archive',
 ] as const;
 
+/** The public book order the brief requires (twelve rooms, no Foyer). */
+const PUBLIC_BOOK_ORDER = [
+  'Articles',
+  'The Study of Self',
+  'The Discipline of the Body',
+  'Creative Writing',
+  'Notes',
+  'Book Collections',
+  'Intellectual Genealogy',
+  'The Red Thread',
+  "Collaborations",
+  "Members' Library",
+  'Index',
+  'About',
+] as const;
+
 describe('room registry', () => {
   it('holds fifteen rooms with unique ids and contiguous indexes', () => {
     expect(rooms).toHaveLength(15);
     expect(new Set(rooms.map((room) => room.id)).size).toBe(15);
     expect(rooms.map((room) => room.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(getRoomByIndex(0)?.id).toBe('foyer');
+    expect(getRoomByIndex(6)?.id).toBe('books');
+    expect(getRoomByIndex(7)?.id).toBe('collections');
+    expect(getRoomByIndex(14)?.id).toBe('unfinished');
   });
 
   it('keeps the seven protected room names exact', () => {
     expect(rooms.map((room) => room.title)).toEqual(expect.arrayContaining([...PROTECTED_ROOMS]));
+  });
+
+  it('lists public navigation in the required order', () => {
+    expect(publicRooms().map((room) => room.title)).toEqual([...PUBLIC_BOOK_ORDER]);
   });
 
   it('gives every room a canonical path and a description', () => {
@@ -63,7 +88,6 @@ describe('room registry', () => {
     for (const room of rooms) {
       expect(known).toContain(room.ornament);
     }
-    /* the motifs are actually spread across the book, not one default */
     expect(new Set(rooms.map((room) => room.ornament)).size).toBeGreaterThanOrEqual(6);
   });
 
@@ -72,6 +96,8 @@ describe('room registry', () => {
     expect(getRoom('collections')?.render).toBe('cabinet');
     expect(getRoom('books')?.contentTypes).toEqual(['book']);
     expect(getRoom('collections')?.contentTypes).toEqual(['collection']);
+    expect(getRoom('books')?.title).toBe('Book Collections');
+    expect(getRoom('collections')?.navHidden).toBe(true);
   });
 
   it('resolves every alias to its room', () => {
@@ -85,6 +111,7 @@ describe('room registry', () => {
     expect(getRoomByPath('/theatre')?.id).toBe('creative-writing');
     expect(getRoomByPath('/intellectual-genealogy')?.id).toBe('genealogy');
     expect(getRoomByPath('/the-red-thread')?.id).toBe('red-thread');
+    expect(getRoomByPath('/book-collections')?.id).toBe('books');
   });
 
   it('never lets an alias collide with a canonical path', () => {
@@ -125,9 +152,6 @@ describe('isRoomPath', () => {
     expect(isRoomPath('/')).toBe(true);
     expect(isRoomPath('/articles/some-slug')).toBe(false);
     expect(isRoomPath('/about/someone')).toBe(false);
-    /* Structural check only: any single segment counts as room level.
-       Unknown rooms are rejected by roomKeyForPath (→ null), which the
-       page-turn engine checks first. */
     expect(isRoomPath('/nope')).toBe(true);
   });
 });
@@ -145,6 +169,7 @@ describe('roomKeyForPath', () => {
     expect(roomKeyForPath('/about')).toBe('about');
     expect(roomKeyForPath('/collaborations')).toBe('exchange');
     expect(roomKeyForPath('/exchange')).toBe('exchange');
+    expect(roomKeyForPath('/books')).toBe('books');
   });
 
   it('returns the room for a reading view inside a content room', () => {
@@ -211,11 +236,21 @@ describe('aliasRoutePairs', () => {
 });
 
 describe('adjacentRoomPath', () => {
-  it('walks the book order', () => {
+  it('walks the public book order', () => {
     expect(adjacentRoomPath('foyer', 1)).toBe('/articles');
     expect(adjacentRoomPath('essays', -1)).toBe('/');
-    expect(adjacentRoomPath('about', -1)).toBe('/collaborations');
+    expect(adjacentRoomPath('essays', 1)).toBe('/study-of-self');
+    expect(adjacentRoomPath('study-of-self', 1)).toBe('/discipline-of-the-body');
+    expect(adjacentRoomPath('discipline-of-the-body', 1)).toBe('/creative-writing');
+    expect(adjacentRoomPath('creative-writing', 1)).toBe('/notes');
+    expect(adjacentRoomPath('notes', 1)).toBe('/books');
+    expect(adjacentRoomPath('books', 1)).toBe('/genealogy'); /* skips nav-hidden collections */
     expect(adjacentRoomPath('genealogy', 1)).toBe('/red-thread');
+    expect(adjacentRoomPath('red-thread', 1)).toBe('/collaborations');
+    expect(adjacentRoomPath('exchange', 1)).toBe('/members-library');
+    expect(adjacentRoomPath('private-study', 1)).toBe('/index');
+    expect(adjacentRoomPath('index', 1)).toBe('/about');
+    expect(adjacentRoomPath('about', -1)).toBe('/index');
   });
 
   it('returns null past the ends and for unknown rooms', () => {
@@ -229,8 +264,8 @@ describe('roomDistance / flipsFor', () => {
   it('measures absolute index distance', () => {
     expect(roomDistance('foyer', 'foyer')).toBe(0);
     expect(roomDistance('foyer', 'essays')).toBe(1);
-    expect(roomDistance('foyer', 'about')).toBe(14);
-    expect(roomDistance('about', 'foyer')).toBe(14);
+    expect(roomDistance('foyer', 'about')).toBe(13);
+    expect(roomDistance('about', 'foyer')).toBe(13);
     expect(roomDistance('genealogy', 'red-thread')).toBe(1);
   });
 
@@ -274,22 +309,21 @@ describe('readHistoryIndex / directionFor', () => {
 describe('documentTitleFor', () => {
   const masthead = 'BARBIE';
 
-  it('titles the foyer with the tagline', () => {
+  it('titles the foyer with the identity', () => {
     expect(documentTitleFor(getRoom('foyer'), masthead)).toBe(
-      'BARBIE — A personal archive of thought, writing, and creative work',
+      'BARBIE — The Mysteries of a Philosopher',
     );
   });
 
-  it('titles About specially and other rooms by their title', () => {
-    expect(documentTitleFor(getRoom('about'), masthead)).toBe('About — BARBIE');
-    expect(documentTitleFor(getRoom('essays'), masthead)).toBe('Articles — BARBIE');
-    expect(documentTitleFor(getRoom('exchange'), masthead)).toBe('Collaborations — BARBIE');
-    expect(documentTitleFor(getRoomByIndex(6), masthead)).toBe(
-      'The Study of Self — BARBIE',
-    );
+  it('titles rooms by their title alone (no BARBIE suffix)', () => {
+    expect(documentTitleFor(getRoom('about'), masthead)).toBe('About');
+    expect(documentTitleFor(getRoom('essays'), masthead)).toBe('Articles');
+    expect(documentTitleFor(getRoom('exchange'), masthead)).toBe('Collaborations');
+    expect(documentTitleFor(getRoom('study-of-self'), masthead)).toBe('The Study of Self');
+    expect(documentTitleFor(getRoom('books'), masthead)).toBe('Book Collections');
   });
 
   it('falls back to a not-found title', () => {
-    expect(documentTitleFor(undefined, masthead)).toBe('Page not found — BARBIE');
+    expect(documentTitleFor(undefined, masthead)).toBe('Page not found');
   });
 });

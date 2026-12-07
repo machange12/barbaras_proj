@@ -5,7 +5,7 @@ import { getRoom, publicRooms } from '../../content/rooms';
 
 /** The About room — the archive's own account of itself, kept verbatim. */
 export function AboutPage() {
-  const links = publicRooms().filter((room) => room.id !== 'foyer' && room.id !== 'about');
+  const links = publicRooms().filter((room) => room.id !== 'about');
 
   return (
     <div className="room" data-room="about">
@@ -27,9 +27,7 @@ export function AboutPage() {
           </nav>
 
           <p className="kicker mt-8">About the archive</p>
-          <h1 className="room__title mt-5">
-            A personal archive of thought, writing, and creative work.
-          </h1>
+          <h1 className="room__title mt-5">{site.subtitle}</h1>
 
           <div className="room__lede room__lede--wide mt-8">
             <p>
@@ -74,7 +72,6 @@ export function AboutPage() {
                   </span>
                   <span className="room-index__body">
                     <span className="room-index__title">{room.title}</span>
-                    <span className="room-index__meta">{room.description}</span>
                   </span>
                   <span aria-hidden="true" className="room-index__mark">
                     →
