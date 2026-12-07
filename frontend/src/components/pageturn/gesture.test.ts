@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   classifyMove,
+  classifyWheel,
   commitDuration,
   CORNER_SLOP_PX,
   createTurnGate,
@@ -16,6 +17,8 @@ import {
   shouldCommit,
   slopForZone,
   spanForGrab,
+  SWIPE_DOMINANCE,
+  SWIPE_TURN_PX,
   velocityOf,
 } from './gesture';
 
@@ -39,6 +42,13 @@ describe('grabZoneFor', () => {
     /* 70px from the left is centre with a mouse, edge with a finger. */
     expect(grabZoneFor(70, 384, 1024, 768, false)).toBe('center');
     expect(grabZoneFor(70, 384, 1024, 768, true)).toBe('edge');
+  });
+
+  it('scales the edge band with a large laptop viewport', () => {
+    /* At 1920 the mouse edge band is ~90px (56 × 1.6), so 80px is an edge. */
+    expect(grabZoneFor(80, 400, 1920, 1080, false)).toBe('edge');
+    /* …but the centre of a wide screen is still centre. */
+    expect(grabZoneFor(960, 540, 1920, 1080, false)).toBe('center');
   });
 });
 
@@ -117,6 +127,32 @@ describe('directionForDelta', () => {
     expect(directionForDelta(-1)).toBe(1);
     expect(directionForDelta(1)).toBe(-1);
     expect(directionForDelta(-0.1)).toBe(1);
+  });
+});
+
+describe('classifyWheel', () => {
+  it('maps a horizontal-dominant swipe to a turn direction', () => {
+    expect(classifyWheel(-SWIPE_TURN_PX, 4)).toBe(1);
+    expect(classifyWheel(SWIPE_TURN_PX, -4)).toBe(-1);
+  });
+
+  it('ignores vertical-dominant wheel motion (ordinary scroll)', () => {
+    expect(classifyWheel(4, -40)).toBeNull();
+    expect(classifyWheel(-2, 30)).toBeNull();
+    expect(classifyWheel(0, 0)).toBeNull();
+  });
+
+  it('ignores negligible horizontal noise', () => {
+    expect(classifyWheel(0.4, 0)).toBeNull();
+    expect(classifyWheel(-0.5, 0)).toBeNull();
+  });
+
+  it('requires horizontal motion to beat vertical by the dominance ratio', () => {
+    /* |dx| = 10, |dy| = 8 → 10 < 8 × 1.5 → still a scroll. */
+    expect(classifyWheel(10, 8)).toBeNull();
+    /* |dx| = 10, |dy| = 6 → 10 ≥ 6 × 1.5 → a swipe. */
+    expect(classifyWheel(-10, 6)).toBe(1);
+    expect(SWIPE_DOMINANCE).toBeGreaterThan(1);
   });
 });
 

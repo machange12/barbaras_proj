@@ -36,6 +36,17 @@
   .pt[data-drag='1'] button {
     cursor: grabbing;
   }
+
+  /* Hovering a page border before pressing: the grab target is live. */
+  .pt[data-zone='edge'],
+  .pt[data-zone='corner'] {
+    cursor: grab;
+  }
+
+  .pt[data-zone='edge'][data-drag='1'],
+  .pt[data-zone='corner'][data-drag='1'] {
+    cursor: grabbing;
+  }
 }
 
 .pt:focus-visible {

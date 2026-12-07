@@ -105,13 +105,16 @@ runner). CI runs `npm test` between lint and build.
   `spanForGrab` shrinks from a grab point so a sweep to the opposite edge
   finishes the turn, with a 110 px floor; edge/corner zones cap the sweep
   shorter than the centre
-- [x] `grabZoneFor` labels corners/edges/centre (wider band for touch);
+- [x] `grabZoneFor` labels corners/edges/centre (wider band for touch;
+  band scales with viewport width on large screens);
   `slopForZone` locks sooner on edges (2 px) and corners (1 px) than centre
   (4 px)
 - [x] `classifyMove`: hold inside the slop box, lock on horizontal-dominant
   travel, abandon on vertical-dominant (and on a dead-straight diagonal);
   zone slop locks a shorter nudge (edge/corner lock on the first pixel past
   the threshold)
+- [x] `classifyWheel`: horizontal-dominant wheel → turn direction; vertical
+  or negligible horizontal → null (ordinary scroll); dominance ratio 1.5×
 - [x] `directionForDelta` (left = forward), `progressFor` (linear, clamped at
   both ends, safe on a degenerate span)
 - [x] `velocityOf` / `pushSample`: windowed, sample-capped, zero with <2 samples
@@ -247,6 +250,16 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
   room; arrows are easy to hit; forward and back swipes both work; reduced
   motion still crossfades; tablets rasterise the floor at a lower pixel
   ratio (phones keep 1.5)
+- [ ] **Desktop (mouse / trackpad) pass**: hovering a page edge shows the
+  `grab` cursor and click-drag starts immediately (edge band scales with
+  viewport width — easier to hit on a large laptop); the sheet tracks the
+  cursor smoothly with no stutter (one paint per frame); forward and
+  backward drags both work; a two-finger horizontal trackpad swipe (or
+  shift+wheel) turns the page past ~96px of travel; ordinary vertical
+  two-finger scrolling never turns a page; horizontal scrolling inside
+  graphs and code blocks still works; a plain click without movement does
+  nothing; dragging an image does not start a turn; mouse, trackpad and
+  touch gestures do not interfere with each other
 - [ ] Reduced motion (or no WebGL): short crossfade leaf instead of the sheet
 - [ ] Each arrival updates `document.title` and the polite live region —
   bare room titles (no `— BARBIE` suffix); `/collaborations/questions`,

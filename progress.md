@@ -771,6 +771,38 @@
 - [x] **Verification**: `npm run lint`, `npm test` **219/219**, `npx tsc -b`,
   `npm run build` green. Physical tablet pass still on the author.
 
+### Stage 7d — Desktop: mouse + trackpad page-turn (2026-12-07)
+
+- [x] **Viewport-scaled grab zones** — `grabZoneFor` multiplies the edge and
+  corner bands by `clamp(vw/1200, 1, 1.6)`, so a 1920px laptop gets a ~90px
+  mouse edge (was a fixed 56px) without changing phone/tablet behaviour at
+  typical widths. Slop constants (centre 4 / edge 2 / corner 1) unchanged.
+- [x] **One paint per frame** — locked drags call `schedulePaint` (rAF-
+  coalesced) instead of `session.render` on every `pointermove`; release
+  flushes synchronously so settle still starts under the cursor. High-Hz
+  mice no longer stack GL draws within a frame.
+- [x] **Trackpad / mouse wheel swipe** — non-passive `wheel` listener
+  accumulates horizontal `deltaX` (deltaMode-normalised; shift+wheel maps to
+  horizontal) and fires `turnTo` past 96px when `classifyWheel` says the
+  motion is horizontal-dominant (1.5× vertical). Vertical scroll, pinch
+  zoom, interactive targets, active drags/turns, and horizontal scrollers
+  (`.graph-frame`, `pre`) are exempt — default scrolling is never
+  preventDefault'd. A swipe lock holds until the stage is idle so one
+  gesture cannot double-fire.
+- [x] **Native image drag cannot steal a mouse gesture** — `onDragStart`
+  is prevented on the stage.
+- [x] **Edge hover affordance** — mouse pointermove over an edge/corner sets
+  `data-zone`; CSS shows `grab` (and `grabbing` while dragging). Cleared on
+  pointer leave and drag end. No layout or visual redesign.
+- [x] **Large-screen capture trim** — fine-pointer viewports with a short
+  edge ≥ 900px rasterise the floor at pixel ratio ≤ 1.25 (same cap as
+  tablets). Small windows and phones keep 1.5.
+- [x] **Touch preserved** — touchstart edge claim, `touch-action: pan-y`,
+  zone widening for touch, and near-zero edge/corner slop are untouched.
+- [x] **Verification**: `npm run lint`, `npm test` **224/224**, `npx tsc -b`,
+  `npm run build` green. Physical laptop pass still on the author
+  (see `docs/TEST_CHECKLIST.md`).
+
 ---
 
 ## Remaining Work
@@ -908,3 +940,4 @@ paragraphs were replaced with short labelled lines in Stage 7 —
 | 2026-12-07 | Public book is twelve rooms in the brief's order; Books → Book Collections; Collections `navHidden`; Foyer excluded from `publicRooms()` | Approved |
 | 2026-12-07 | Chrome shows brand only; room ledes and TOC meta lines removed; document titles stand alone without `— BARBIE` | Approved |
 | 2026-12-07 | Stage 7c: near-zero edge/corner slop (2/1 px), gate attaches at mount with floor capture in background, non-passive touchstart claims edge contacts only, tablet capture cap 1.25 | Done |
+| 2026-12-07 | Stage 7d: viewport-scaled grab bands, rAF-coalesced sheet paint, trackpad wheel swipe (96px / 1.5× dominance), grab-cursor edge hover, large-screen capture cap 1.25 | Done |

@@ -27,6 +27,7 @@ import type { CurlSession } from './curl';
 import { warmSlot } from './curl/warmSlot';
 import {
   classifyMove,
+  classifyWheel,
   commitDuration,
   createTurnGate,
   directionForDelta,
@@ -37,6 +38,8 @@ import {
   shouldCommit,
   slopForZone,
   spanForGrab,
+  SWIPE_IDLE_MS,
+  SWIPE_TURN_PX,
   velocityOf,
   type GateDecision,
   type GrabZone,
@@ -173,6 +176,12 @@ export function PageTurnStage({
   const gateRef = useRef<TurnGate | null>(null);
   /** Spring-back and other force-instant lands: skip the curl on the next adopt. */
   const instantNavRef = useRef(false);
+  /** One sheet paint per frame — high-Hz mice must not stack GL draws. */
+  const paintRafRef = useRef(0);
+  const pendingPaintRef = useRef(0);
+  /** Trackpad swipe fired a turn; hold until the stage is idle again. */
+  const swipeLockRef = useRef(false);
+  const swipeAccRef = useRef({ acc: 0, lastT: 0 });
 
   const [view, setViewState] = useState<View>(() => ({
     key: location.key,
@@ -495,9 +504,33 @@ export function PageTurnStage({
       /* Hand scrolling back to the room once the finger lifts. */
       stage.style.touchAction = '';
       stage.style.userSelect = '';
+      delete stage.dataset.zone;
+    }
+    if (paintRafRef.current) {
+      cancelAnimationFrame(paintRafRef.current);
+      paintRafRef.current = 0;
     }
     dragRef.current = null;
     setDragging(false);
+  }, []);
+
+  /** Coalesce sheet paints to one GL draw per animation frame. */
+  const schedulePaint = useCallback((progress: number) => {
+    pendingPaintRef.current = progress;
+    if (paintRafRef.current) return;
+    paintRafRef.current = requestAnimationFrame(() => {
+      paintRafRef.current = 0;
+      sessionRef.current?.render(pendingPaintRef.current);
+    });
+  }, []);
+
+  /** Flush any coalesced paint immediately (release / settle must not lag a frame). */
+  const flushPaint = useCallback(() => {
+    if (paintRafRef.current) {
+      cancelAnimationFrame(paintRafRef.current);
+      paintRafRef.current = 0;
+    }
+    sessionRef.current?.render(pendingPaintRef.current);
   }, []);
 
   const handlePointerDown = useCallback(
@@ -522,6 +555,8 @@ export function PageTurnStage({
         window.innerHeight,
         event.pointerType === 'touch' || event.pointerType === 'pen',
       );
+      /* Hover/drag affordance: CSS shows `grab` on edge/corner zones. */
+      stage.dataset.zone = zone;
       dragRef.current = {
         pointerId: event.pointerId,
         startX: event.clientX,
@@ -553,6 +588,22 @@ export function PageTurnStage({
 
   const handlePointerMove = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
+      const stage = event.currentTarget;
+      /* Hover affordance before the button goes down: edge/corner → grab. */
+      if (!dragRef.current && event.pointerType === 'mouse') {
+        if (!reduced && webgl) {
+          const zone = grabZoneFor(
+            event.clientX,
+            event.clientY,
+            window.innerWidth,
+            window.innerHeight,
+            false,
+          );
+          if (stage.dataset.zone !== zone) stage.dataset.zone = zone;
+        }
+        return;
+      }
+
       const drag = dragRef.current;
       if (!drag || drag.pointerId !== event.pointerId || drag.abandoned) return;
       /* Before lock: another turn owns the stage. After lock: keep tracking
@@ -640,10 +691,10 @@ export function PageTurnStage({
       if (!drag.gate || drag.dir === null) return;
       const progress = progressFor(dx, drag.dir, drag.span);
       drag.gate.buffer(progress);
-      /* Live sheet: paint immediately for zero-lag tracking. The gate only
-         stores while unattached; once attached both point at the same
-         session, so a single render here is enough. */
-      sessionRef.current?.render(progress);
+      /* Live sheet: one coalesced paint per frame for zero-lag tracking
+         without stacking GL draws on a high-Hz mouse. The gate only stores
+         while unattached; once attached both point at the same session. */
+      schedulePaint(progress);
 
       for (const sample of moves) {
         const sampleAdvance =
@@ -653,7 +704,7 @@ export function PageTurnStage({
         drag.samples = pushSample(drag.samples, sample.t, sampleAdvance);
       }
     },
-    [navigate, targetFor, endDragVisual],
+    [navigate, targetFor, endDragVisual, schedulePaint, reduced, webgl],
   );
 
   const releaseDrag = useCallback(
@@ -685,7 +736,7 @@ export function PageTurnStage({
          frame, and paint the live sheet once at the release position so
          settle starts under the finger rather than at the last move. */
       drag.gate.buffer(progress);
-      sessionRef.current?.render(progress);
+      flushPaint();
       drag.gate.release(decision);
       if (gateRef.current === drag.gate) gateRef.current = null;
 
@@ -701,7 +752,7 @@ export function PageTurnStage({
         /* Otherwise the turn effect settles to 0 and restores originPath. */
       }
     },
-    [navigate, endDragVisual],
+    [navigate, endDragVisual, flushPaint],
   );
 
   const handlePointerUp = useCallback(
@@ -782,6 +833,95 @@ export function PageTurnStage({
     return () => stage.removeEventListener('touchstart', onTouchStart);
   }, [reduced, webgl]);
 
+  /* Trackpad / mouse horizontal swipe: accumulate wheel deltaX and turn once
+     past SWIPE_TURN_PX. Vertical-dominant wheel events are left alone so
+     ordinary scrolling keeps working; horizontal scrollers (graphs, code)
+     and interactive targets are exempt. */
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || reduced || !webgl) return undefined;
+
+    const insideHorizontalScroller = (node: Element | null): boolean => {
+      let el: Element | null = node;
+      while (el && el !== stage) {
+        if (el instanceof HTMLElement) {
+          const ox = el.style.overflowX || getComputedStyle(el).overflowX;
+          if (
+            (ox === 'auto' || ox === 'scroll') &&
+            el.scrollWidth > el.clientWidth + 1
+          ) {
+            return true;
+          }
+        }
+        el = el.parentElement;
+      }
+      return false;
+    };
+
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return; /* pinch zoom */
+      if (
+        swipeLockRef.current ||
+        dragRef.current ||
+        pendingRef.current ||
+        sessionRef.current ||
+        leaf
+      ) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('a, button, input, textarea, select, [contenteditable="true"]')) {
+        return;
+      }
+      if (insideHorizontalScroller(target)) return;
+
+      /* Normalise deltaMode: 0 = pixel, 1 = line (~16px), 2 = page. */
+      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerWidth : 1;
+      let dx = event.deltaX * scale;
+      let dy = event.deltaY * scale;
+      /* Some mice report horizontal intent as shift + vertical wheel. */
+      if (event.shiftKey && dx === 0) {
+        dx = dy;
+        dy = 0;
+      }
+
+      const kind = classifyWheel(dx, dy);
+      const now = performance.now();
+      const slot = swipeAccRef.current;
+      if (now - slot.lastT > SWIPE_IDLE_MS) slot.acc = 0;
+      slot.lastT = now;
+
+      if (kind === null) {
+        /* Ordinary scroll: never accumulate, never preventDefault. */
+        slot.acc = 0;
+        return;
+      }
+
+      slot.acc += dx;
+      if (Math.abs(slot.acc) < SWIPE_TURN_PX) return;
+
+      const dir = kind;
+      slot.acc = 0;
+      const stageEl = stageRef.current;
+      if (!stageEl) return;
+      /* Only claim the gesture once we are actually turning. */
+      event.preventDefault();
+      swipeLockRef.current = true;
+      turnTo(dir);
+    };
+
+    stage.addEventListener('wheel', onWheel, { passive: false });
+    return () => stage.removeEventListener('wheel', onWheel);
+  }, [reduced, webgl, turnTo, leaf]);
+
+  /* Release the swipe lock once the stage is idle again. */
+  useEffect(() => {
+    if (pending === null && !leaf && !sessionRef.current && !dragRef.current) {
+      swipeLockRef.current = false;
+      swipeAccRef.current = { acc: 0, lastT: 0 };
+    }
+  }, [pending, leaf]);
+
   /* --- keyboard ------------------------------------------------------------- */
 
   useEffect(() => {
@@ -820,11 +960,15 @@ export function PageTurnStage({
       ref={stageRef}
       role="region"
       tabIndex={-1}
+      onDragStart={(event) => event.preventDefault()}
       onPointerCancel={handlePointerCancel}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onLostPointerCapture={handleLostCapture}
+      onPointerLeave={(event) => {
+        if (!dragRef.current) delete event.currentTarget.dataset.zone;
+      }}
     >
       <div
         className="pt__layer pt__layer--under"

@@ -43,8 +43,14 @@ function capturePixelRatio(): number {
   /* Coarse pointer + a short edge ≥ 600px ≈ tablet. Phones keep the normal
      cap so their (already cheap) captures are unchanged. */
   const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-  const tablet = coarse && Math.min(window.innerWidth, window.innerHeight) >= 600;
-  return Math.min(dpr, tablet ? TABLET_CAPTURE_PIXEL_RATIO_CAP : CAPTURE_PIXEL_RATIO_CAP);
+  const minSide = Math.min(window.innerWidth, window.innerHeight);
+  const tablet = coarse && minSide >= 600;
+  /* Large fine-pointer viewports (big laptops / desktops) rasterise the
+     whole shell expensively — cap harder there too; small windows and
+     phones keep the 1.5 cap. */
+  const largeFine = !coarse && minSide >= 900;
+  const cap = tablet || largeFine ? TABLET_CAPTURE_PIXEL_RATIO_CAP : CAPTURE_PIXEL_RATIO_CAP;
+  return Math.min(dpr, cap);
 }
 
 /** Fetch and cache the inlined font CSS once; safe to call repeatedly. */

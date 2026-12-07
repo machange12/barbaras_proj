@@ -35,6 +35,12 @@ export const FLICK_MIN_P = 0.12;
 export const FLICK_MIN_V = 1.0; // px/ms, signed toward completion
 export const VELOCITY_WINDOW_MS = 100;
 export const MAX_SAMPLES = 6;
+/** Accumulated horizontal wheel travel before a trackpad swipe turns. */
+export const SWIPE_TURN_PX = 96;
+/** |dx| must beat |dy| by this ratio — vertical scroll is never a swipe. */
+export const SWIPE_DOMINANCE = 1.5;
+/** Reset the swipe accumulator after this much idle between wheel events. */
+export const SWIPE_IDLE_MS = 200;
 
 const COMMIT_MIN_MS = 140;
 const COMMIT_MAX_MS = 520;
@@ -69,7 +75,9 @@ export function gestureSpan(viewportWidth: number): number {
  * Classify where a pointerdown landed. Corners are within
  * {@link CORNER_ZONE_PX} of both a horizontal and a vertical edge; edges
  * are within {@link EDGE_ZONE_PX} of the left or right side. Touch
- * pointers get a slightly wider band so a fat finger still counts.
+ * pointers get a slightly wider band so a fat finger still counts, and
+ * the whole band scales with the viewport so a large laptop screen still
+ * has an easy-to-hit border without hunting for a fixed 56px strip.
  */
 export function grabZoneFor(
   x: number,
@@ -78,8 +86,10 @@ export function grabZoneFor(
   viewportHeight: number,
   touch = false,
 ): GrabZone {
-  const edge = touch ? EDGE_ZONE_PX + 24 : EDGE_ZONE_PX;
-  const corner = touch ? CORNER_ZONE_PX + 24 : CORNER_ZONE_PX;
+  /* 1200px wide → scale 1; 1920 → 1.6 (mouse edge ≈90px). */
+  const scale = clamp(viewportWidth / 1200, 1, 1.6);
+  const edge = Math.round((touch ? EDGE_ZONE_PX + 24 : EDGE_ZONE_PX) * scale);
+  const corner = Math.round((touch ? CORNER_ZONE_PX + 24 : CORNER_ZONE_PX) * scale);
   const nearSide = x <= edge || viewportWidth - x <= edge;
   const nearEnd = y <= corner || viewportHeight - y <= corner;
   if (nearSide && nearEnd) return 'corner';
@@ -131,6 +141,18 @@ export function classifyMove(dx: number, dy: number, slop = SLOP_PX): MoveClass 
 /** Leftward drag turns forward; rightward turns back. */
 export function directionForDelta(dx: number): 1 | -1 {
   return dx < 0 ? 1 : -1;
+}
+
+/**
+ * Classify a trackpad/mouse wheel sample. Horizontal-dominant motion maps
+ * to a turn direction (same sign convention as {@link directionForDelta});
+ * vertical-dominant or negligible horizontal motion returns null so the
+ * browser keeps ordinary scrolling.
+ */
+export function classifyWheel(dx: number, dy: number): 1 | -1 | null {
+  if (Math.abs(dx) < 1) return null;
+  if (Math.abs(dx) < Math.abs(dy) * SWIPE_DOMINANCE) return null;
+  return directionForDelta(dx);
 }
 
 /** Sheet progress for a drag of `dx` px since the origin, clamped to 0…1. */
