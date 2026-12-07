@@ -748,6 +748,29 @@
   34), `npm run build` green. Physical tablet pass still on the author
   (see `docs/TEST_CHECKLIST.md`).
 
+### Stage 7c — Touch latency: lock, claim, track (2026-12-07)
+
+- [x] **Near-zero slop** — centre 6 → 4 px, edge 4 → 2 px, corner 3 → 1 px.
+  An edge/corner drag locks on the first pixel past the threshold; the centre
+  still needs a small horizontal intent so a room scroll is never a turn.
+- [x] **Gate attaches at mount** — `pending.gate.attach(session)` runs right
+  after `session.mount()`, before the room swap and before the floor
+  rasterise. Buffered progress paints immediately; later moves render through
+  `sessionRef`. The floor capture races the finger in the background
+  (`floorReady`); failure springs back, and a commit without a floor fades
+  the sheet off the already-swapped room instead of settling a blank peel.
+- [x] **Edge contacts claim the gesture** — a non-passive `touchstart`
+  listener calls `preventDefault()` only for edge/corner zones and only when
+  the target is not interactive (`a, button, input…`, so arrow clicks still
+  work). Centre taps are untouched, so vertical room scrolling keeps working.
+  This binds before the browser can start a pan; `touch-action` set on
+  `pointerdown` is one frame late for the contact already under way.
+- [x] **Tablet capture trim** — coarse pointer + short edge ≥ 600 px
+  rasterises the floor at pixel ratio ≤ 1.25 (was 1.5). Phones (small) and
+  desktop keep the normal cap, so phone performance is unchanged.
+- [x] **Verification**: `npm run lint`, `npm test` **219/219**, `npx tsc -b`,
+  `npm run build` green. Physical tablet pass still on the author.
+
 ---
 
 ## Remaining Work
@@ -884,3 +907,4 @@ paragraphs were replaced with short labelled lines in Stage 7 —
 | 2026-12-07 | Light/dark theme via `html[data-theme]` + `barbie:theme`, OS preference until you choose, chrome toggle, pre-paint bootstrap | Approved |
 | 2026-12-07 | Public book is twelve rooms in the brief's order; Books → Book Collections; Collections `navHidden`; Foyer excluded from `publicRooms()` | Approved |
 | 2026-12-07 | Chrome shows brand only; room ledes and TOC meta lines removed; document titles stand alone without `— BARBIE` | Approved |
+| 2026-12-07 | Stage 7c: near-zero edge/corner slop (2/1 px), gate attaches at mount with floor capture in background, non-passive touchstart claims edge contacts only, tablet capture cap 1.25 | Done |

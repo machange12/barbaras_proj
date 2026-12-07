@@ -106,10 +106,12 @@ runner). CI runs `npm test` between lint and build.
   finishes the turn, with a 110 px floor; edge/corner zones cap the sweep
   shorter than the centre
 - [x] `grabZoneFor` labels corners/edges/centre (wider band for touch);
-  `slopForZone` locks sooner on edges (4 px) and corners (3 px) than centre
+  `slopForZone` locks sooner on edges (2 px) and corners (1 px) than centre
+  (4 px)
 - [x] `classifyMove`: hold inside the slop box, lock on horizontal-dominant
   travel, abandon on vertical-dominant (and on a dead-straight diagonal);
-  zone slop locks a shorter nudge
+  zone slop locks a shorter nudge (edge/corner lock on the first pixel past
+  the threshold)
 - [x] `directionForDelta` (left = forward), `progressFor` (linear, clamped at
   both ends, safe on a degenerate span)
 - [x] `velocityOf` / `pushSample`: windowed, sample-capped, zero with <2 samples
@@ -237,12 +239,14 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
   release springs back to the origin room without a second curl; prev/next
   arrows, Arrow/PageUp/PageDown and browser back/forward still turn
   automatically; canvas mounts for the turn and is removed afterwards
-- [ ] **Touch / tablet pass**: edge and corner grabs lock with a smaller
-  flick than the centre; the sheet starts peeling before the floor capture
-  finishes (no dead wait under the finger); `touch-action` is off for the
-  whole gesture (a vertical room scroll never becomes a page turn); arrows
-  are easy to hit; forward and back swipes both work; reduced motion still
-  crossfades
+- [ ] **Touch / tablet pass**: edge and corner grabs lock on the first pixel
+  of horizontal travel (near-zero slop); the sheet starts peeling the moment
+  it mounts — the floor capture runs in the background and never blocks
+  tracking; a touch that starts on an edge/corner cannot begin a vertical
+  room scroll (non-passive `touchstart` claim); centre taps still scroll the
+  room; arrows are easy to hit; forward and back swipes both work; reduced
+  motion still crossfades; tablets rasterise the floor at a lower pixel
+  ratio (phones keep 1.5)
 - [ ] Reduced motion (or no WebGL): short crossfade leaf instead of the sheet
 - [ ] Each arrival updates `document.title` and the polite live region —
   bare room titles (no `— BARBIE` suffix); `/collaborations/questions`,

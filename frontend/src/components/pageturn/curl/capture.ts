@@ -27,6 +27,8 @@ let fontEmbedCss: string | null | undefined;
 
 /** Interactive captures trade a little sharpness for sub-frame latency. */
 const CAPTURE_PIXEL_RATIO_CAP = 1.5;
+/** Tablets: large coarse screens rasterise slower — cap harder, stay fluid. */
+const TABLET_CAPTURE_PIXEL_RATIO_CAP = 1.25;
 
 function shellElement(): HTMLElement | null {
   return document.querySelector<HTMLElement>('.shell');
@@ -37,7 +39,12 @@ function excludeNoise(node: Element): boolean {
 }
 
 function capturePixelRatio(): number {
-  return Math.min(window.devicePixelRatio || 1, CAPTURE_PIXEL_RATIO_CAP);
+  const dpr = window.devicePixelRatio || 1;
+  /* Coarse pointer + a short edge ≥ 600px ≈ tablet. Phones keep the normal
+     cap so their (already cheap) captures are unchanged. */
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const tablet = coarse && Math.min(window.innerWidth, window.innerHeight) >= 600;
+  return Math.min(dpr, tablet ? TABLET_CAPTURE_PIXEL_RATIO_CAP : CAPTURE_PIXEL_RATIO_CAP);
 }
 
 /** Fetch and cache the inlined font CSS once; safe to call repeatedly. */

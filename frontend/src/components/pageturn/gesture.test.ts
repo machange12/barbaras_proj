@@ -83,7 +83,7 @@ describe('spanForGrab', () => {
 
 describe('classifyMove', () => {
   it('holds inside the slop box', () => {
-    expect(classifyMove(4, 3)).toBe('hold');
+    expect(classifyMove(3, 2)).toBe('hold');
     expect(classifyMove(0, 0)).toBe('hold');
   });
 
@@ -102,10 +102,13 @@ describe('classifyMove', () => {
   });
 
   it('locks with the zone slop once past a shorter travel', () => {
-    /* A 5px horizontal nudge is a hold in the centre but a lock on an edge. */
-    expect(classifyMove(-5, 1)).toBe('hold');
-    expect(classifyMove(-5, 1, EDGE_SLOP_PX)).toBe('lock');
-    expect(classifyMove(-4, 1, CORNER_SLOP_PX)).toBe('lock');
+    /* A 3px horizontal nudge is a hold in the centre but a lock on an edge. */
+    expect(classifyMove(-3, 1)).toBe('hold');
+    expect(classifyMove(-3, 1, EDGE_SLOP_PX)).toBe('lock');
+    expect(classifyMove(-2, 1, CORNER_SLOP_PX)).toBe('lock');
+    /* Near-immediate edge/corner lock: first pixel past the threshold. */
+    expect(classifyMove(-EDGE_SLOP_PX, 0, EDGE_SLOP_PX)).toBe('lock');
+    expect(classifyMove(-CORNER_SLOP_PX, 0, CORNER_SLOP_PX)).toBe('lock');
   });
 });
 

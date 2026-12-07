@@ -7,12 +7,13 @@ import type { CurlSession } from './curl';
 
    A gesture starts on pointerdown. It *locks* once horizontal intent beats
    the slop threshold; a vertical-dominant move abandons it (the page was
-   scrolling, not turning). Edge and corner landings use a shorter slop and
-   a shorter span so a tablet finger resting on the page border needs only
-   a small flick. Locking records a direction, picks a span from the grab
-   point so reaching the opposite edge finishes the peel, pushes the target
-   room's URL, and from then on the sheet's progress is exactly the finger's
-   advance divided by that span — no autoplay while held.
+   scrolling, not turning). Edge and corner landings use a near-zero slop
+   and a shorter span so a tablet finger resting on the page border starts
+   the peel with the first pixel of travel. Locking records a direction,
+   picks a span from the grab point so reaching the opposite edge finishes
+   the peel, pushes the target room's URL, and from then on the sheet's
+   progress is exactly the finger's advance divided by that span — no
+   autoplay while held.
 
    On release the turn either *commits* (past a progress threshold, or a
    fast enough flick) or springs back to where it started; the caller turns
@@ -20,10 +21,10 @@ import type { CurlSession } from './curl';
    --------------------------------------------------------------------------- */
 
 /** Horizontal travel before a drag counts as a turn rather than a touch. */
-export const SLOP_PX = 6;
-/** Edge and corner grabs lock sooner — larger, more forgiving targets. */
-export const EDGE_SLOP_PX = 4;
-export const CORNER_SLOP_PX = 3;
+export const SLOP_PX = 4;
+/** Edge and corner grabs lock almost at once — larger, forgiving targets. */
+export const EDGE_SLOP_PX = 2;
+export const CORNER_SLOP_PX = 1;
 /** Distance from the viewport edge that counts as an edge/corner grab. */
 export const EDGE_ZONE_PX = 56;
 export const CORNER_ZONE_PX = 72;

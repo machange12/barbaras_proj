@@ -320,6 +320,11 @@ export function PageTurnStage({
 
         session.mount();
         sessionRef.current = session;
+        /* Hand the sheet to the finger immediately — buffered progress paints
+           on attach, and later moves render through sessionRef. The floor
+           rasterise runs in the background and never blocks tracking. */
+        if (pending.gate) pending.gate.attach(session);
+
         await nextFrames(FRAMES_BEFORE_SWAP);
         if (cancelled || pendingRef.current !== pending) {
           session.abort();
@@ -329,41 +334,37 @@ export function PageTurnStage({
         }
 
         setView(pending.adopted);
-        await nextFrames(FRAMES_BEFORE_SWAP);
-        await waitUntilRoomReady();
-        if (cancelled || pendingRef.current !== pending) {
-          session.abort();
-          session.destroy();
-          sessionRef.current = null;
-          return;
-        }
-
-        const captured = await session.captureIncoming();
-        if (cancelled || pendingRef.current !== pending) {
-          session.abort();
-          session.destroy();
-          sessionRef.current = null;
-          return;
-        }
-        if (!captured) {
-          await finishWith(session, true);
-          if (pending.gate) {
-            pending.gate.release({ commit: false, p: 0, v: 0 });
-            if (gateRef.current === pending.gate) gateRef.current = null;
-          }
-          return;
-        }
 
         if (pending.gate) {
-          /* Finger-driven: hand the sheet over, paint the buffered progress,
-             wait for release, then settle forward or spring back. */
           const gate = pending.gate;
-          gate.attach(session);
+          /* Floor capture races the finger: fail → spring-back; success just
+             swaps the texture under the already-tracking sheet. */
+          const floorReady = (async () => {
+            await nextFrames(FRAMES_BEFORE_SWAP);
+            await waitUntilRoomReady();
+            if (cancelled || pendingRef.current !== pending) return false;
+            const ok = await session.captureIncoming();
+            if (!ok && !cancelled && pendingRef.current === pending) {
+              gate.release({ commit: false, p: 0, v: 0 });
+              if (gateRef.current === gate) gateRef.current = null;
+            }
+            return ok;
+          })();
+
           const decision: GateDecision = await gate.wait();
           if (gateRef.current === gate) gateRef.current = null;
           if (cancelled) return;
 
+          const floorOk = await floorReady;
+          if (cancelled) return;
+
           if (decision.commit) {
+            if (!floorOk) {
+              /* No floor bitmap: fade the sheet off the already-swapped room
+                 instead of settling a black/ivory peel. */
+              await finishWith(session, true);
+              return;
+            }
             const duration = commitDuration(decision.p, decision.v);
             await session.settle(1, duration, easePage);
             if (cancelled) return;
@@ -381,6 +382,26 @@ export function PageTurnStage({
           return;
         }
 
+        /* Automatic turn (arrow/key/history): needs the floor before animating. */
+        await nextFrames(FRAMES_BEFORE_SWAP);
+        await waitUntilRoomReady();
+        if (cancelled || pendingRef.current !== pending) {
+          session.abort();
+          session.destroy();
+          sessionRef.current = null;
+          return;
+        }
+        const captured = await session.captureIncoming();
+        if (cancelled || pendingRef.current !== pending) {
+          session.abort();
+          session.destroy();
+          sessionRef.current = null;
+          return;
+        }
+        if (!captured) {
+          await finishWith(session, true);
+          return;
+        }
         const duration = TURN_MS * (1 + 0.12 * Math.min(pending.distance - 1, 4));
         await session.animate(duration);
         if (cancelled) return;
@@ -731,6 +752,35 @@ export function PageTurnStage({
     window.addEventListener('blur', onBlur);
     return () => window.removeEventListener('blur', onBlur);
   }, [dragging, endDragVisual, navigate]);
+
+  /* Claim edge/corner contacts at touchstart — before the browser can begin
+     a vertical pan. `touch-action` on pointerdown is one frame late and does
+     not bind the gesture already under way; a non-passive preventDefault
+     does. Centre taps are left alone so room scrolling keeps working. */
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || reduced || !webgl) return undefined;
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('a, button, input, textarea, select, [contenteditable="true"]')) {
+        return;
+      }
+      const touch = event.touches[0];
+      const zone = grabZoneFor(
+        touch.clientX,
+        touch.clientY,
+        window.innerWidth,
+        window.innerHeight,
+        true,
+      );
+      if (zone !== 'center') event.preventDefault();
+    };
+
+    stage.addEventListener('touchstart', onTouchStart, { passive: false });
+    return () => stage.removeEventListener('touchstart', onTouchStart);
+  }, [reduced, webgl]);
 
   /* --- keyboard ------------------------------------------------------------- */
 
