@@ -457,7 +457,9 @@ export function createCurlRenderer(
     const edgeM = peelCenter;
     const edgeX = (dir > 0 ? edgeM - 0.5 : 0.5 - edgeM) * worldW;
 
-    gl.clearColor(0, 0, 0, 1);
+    /* Page ivory (#f6f0e3) until the incoming floor is uploaded — an early
+       peel mid-drag must read as paper, never as a black hole. */
+    gl.clearColor(0.965, 0.941, 0.89, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);

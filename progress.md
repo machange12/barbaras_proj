@@ -722,6 +722,34 @@
 
 ---
 
+### Stage 7b — Touch/tablet page-turn responsiveness (2026-12-07)
+
+- [x] **Grab zones** — `grabZoneFor` / `slopForZone` in `gesture.ts`: edge and
+  corner landings lock at 4px / 3px (centre 6px) with a shorter sweep cap
+  (360 / 280 px) so a small flick completes. Touch pointers get a wider zone
+  band. `spanForGrab` floor 160 → 110; default sweep 0.72·vw (240–720) →
+  0.62·vw (200–640).
+- [x] **Immediate contact** — pointerdown sets inline `touch-action: none` on
+  the stage before the browser can claim a scroll (the `[data-drag]` attribute
+  alone waits a React render). Restored on release.
+- [x] **No wait for the curl** — the sheet paints from the outgoing bitmap as
+  soon as the session mounts; the incoming floor rasterise no longer gates
+  `render()`. Pre-floor peel clears to page ivory instead of black.
+- [x] **Smooth tracking** — `getCoalescedEvents` feeds every intermediate
+  sample into the gate and velocity window (120 Hz tablet digits).
+- [x] **Faster everywhere** — auto-turn 780 → 480 ms, commit settle ≤ 520 ms,
+  spring-back ≤ 300 ms, leaf fade 240 → 180 ms, canvas fade 200 → 120 ms,
+  room-ready timeout 2500 → 1200 ms, swap frames 2 → 1. Arrows: expanded
+  `::before` hit area (+28px, +36px coarse) and larger glyph on coarse
+  pointers.
+- [x] **Scroll isolation** — vertical-dominant moves still abandon; lock
+  ratio unchanged so a room scroll is never a page turn.
+- [x] **Verification**: `npm run lint`, `npm test` **219/219** (gesture suite
+  34), `npm run build` green. Physical tablet pass still on the author
+  (see `docs/TEST_CHECKLIST.md`).
+
+---
+
 ## Remaining Work
 
 - [ ] **Publish real content.** Every array under `src/content/entries/` is

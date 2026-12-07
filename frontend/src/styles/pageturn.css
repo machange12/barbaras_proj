@@ -5,6 +5,10 @@
    the curl chunk only for the length of a turn). This stylesheet holds the
    stage frame, the crossfade fallback leaf, the prev/next arrows and the
    input lock while a turn is in flight.
+
+   Touch: the whole stage is the drag surface (edge/corner lock thresholds
+   live in gesture.ts). Arrow hit targets are padded well past the glyph so
+   tablets can tap them reliably.
    ============================================================================= */
 
 .pt {
@@ -13,7 +17,8 @@
   overflow: hidden;
   /* Vertical pans scroll the room; horizontal intent is ours. Once a turn
      gesture locks, [data-drag='1'] upgrades to `none` so the browser cannot
-     steal the finger mid-peel. */
+     steal the finger mid-peel. The pointerdown handler also sets the inline
+     style immediately — the attribute alone waits a React render. */
   touch-action: pan-y;
 }
 
@@ -51,7 +56,7 @@
 .pt__layer--leaf {
   z-index: 3;
   pointer-events: none;
-  animation: pt-leaf-fade 240ms linear both;
+  animation: pt-leaf-fade 180ms linear both;
 }
 
 @keyframes pt-leaf-fade {
@@ -64,7 +69,7 @@
 }
 
 .pt[data-motion='reduced'] .pt__layer--leaf {
-  animation-duration: 180ms;
+  animation-duration: 140ms;
 }
 
 .pt__face {
@@ -84,7 +89,7 @@ canvas.pt__gl {
   width: 100dvw;
   height: 100dvh;
   pointer-events: none;
-  transition: opacity 200ms linear;
+  transition: opacity 120ms linear;
 }
 
 canvas.pt__gl--fade {
@@ -97,7 +102,9 @@ body[data-turning='1'] .shell {
   pointer-events: none;
 }
 
-/* --- prev / next arrows --------------------------------------------------- */
+/* --- prev / next arrows ---------------------------------------------------
+   The glyph stays small; the hit target is padded to a comfortable
+   touch size (and then some) so tablets do not miss the edge arrows. */
 
 .pt__turn {
   position: absolute;
@@ -119,9 +126,19 @@ body[data-turning='1'] .shell {
   opacity: 0.5;
   cursor: pointer;
   transform: translateY(-50%);
+  /* Expand the tap region well past the 44px box without moving the glyph. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     opacity var(--dur-fast) var(--ease-ui),
     transform var(--dur-fast) var(--ease-ui);
+}
+
+.pt__turn::before {
+  content: '';
+  position: absolute;
+  /* 28px bleed on every side → ~100px tall target on phones/tablets. */
+  inset: -28px -20px;
 }
 
 .pt__turn--prev {
@@ -130,6 +147,17 @@ body[data-turning='1'] .shell {
 
 .pt__turn--next {
   right: clamp(0.15rem, 0.8vw, 0.6rem);
+}
+
+@media (pointer: coarse) {
+  .pt__turn {
+    opacity: 0.65;
+    font-size: clamp(1.75rem, 4vw, 2.25rem);
+  }
+
+  .pt__turn::before {
+    inset: -36px -28px;
+  }
 }
 
 .pt__turn:hover,

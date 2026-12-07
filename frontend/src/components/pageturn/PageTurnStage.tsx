@@ -30,13 +30,16 @@ import {
   commitDuration,
   createTurnGate,
   directionForDelta,
+  grabZoneFor,
   progressFor,
   pushSample,
   returnDuration,
   shouldCommit,
+  slopForZone,
   spanForGrab,
   velocityOf,
   type GateDecision,
+  type GrabZone,
   type TurnGate,
   type VelocitySample,
 } from './gesture';
@@ -48,17 +51,19 @@ import {
    URL is pushed and the WebGL sheet's progress tracks the pointer exactly —
    pause midway and the page underneath shows through. The span is derived
    from the grab point so the fold sweeps at finger speed and reaching the
-   opposite edge finishes the turn. Release commits past a threshold (or a
-   flick) or springs the sheet back. Arrow keys, the side arrows and browser
-   history still run a short automatic turn.
+   opposite edge finishes the turn. Edge and corner grabs lock sooner with a
+   shorter sweep, so a tablet finger resting on the page edge needs only a
+   small flick. Release commits past a threshold (or a flick) or springs the
+   sheet back. Arrow keys, the side arrows and browser history still run a
+   short automatic turn.
 
    Reduced motion, a missing WebGL context, or a failed capture fall back to
    a short crossfade. Navigation is never blocked.
    --------------------------------------------------------------------------- */
 
-const TURN_MS = 780;
-const FADE_MS = 240;
-const FRAMES_BEFORE_SWAP = 2;
+const TURN_MS = 480;
+const FADE_MS = 180;
+const FRAMES_BEFORE_SWAP = 1;
 
 type View = {
   key: string;
@@ -86,6 +91,8 @@ type DragState = {
   dir: 1 | -1 | null;
   locked: boolean;
   abandoned: boolean;
+  /** Where the finger landed — edges/corners use a shorter slop and span. */
+  zone: GrabZone;
   gate: TurnGate | null;
   samples: VelocitySample[];
   span: number;
@@ -129,7 +136,7 @@ function invalidateWarmCapture(): void {
  * fallback (`Setting the page…`). The curl's floor capture must rasterise the
  * real room; capturing the fallback would freeze a blank sheet into the turn.
  */
-function waitUntilRoomReady(timeoutMs = 2500): Promise<void> {
+function waitUntilRoomReady(timeoutMs = 1200): Promise<void> {
   return new Promise((resolve) => {
     const started = performance.now();
     const tick = () => {
@@ -281,7 +288,7 @@ export function PageTurnStage({
       if (fadeSheet) {
         const canvas = document.querySelector<HTMLCanvasElement>('canvas.pt__gl');
         canvas?.classList.add('pt__gl--fade');
-        await nextFrames(16);
+        await nextFrames(8);
       }
       session.abort();
       session.destroy();
@@ -462,6 +469,12 @@ export function PageTurnStage({
   );
 
   const endDragVisual = useCallback(() => {
+    const stage = stageRef.current;
+    if (stage) {
+      /* Hand scrolling back to the room once the finger lifts. */
+      stage.style.touchAction = '';
+      stage.style.userSelect = '';
+    }
     dragRef.current = null;
     setDragging(false);
   }, []);
@@ -476,6 +489,18 @@ export function PageTurnStage({
       if (target?.closest('a, button, input, textarea, select, [contenteditable="true"]')) {
         return;
       }
+      const stage = event.currentTarget;
+      /* Kill scrolling for this contact before the browser can claim it —
+         the attribute alone waits a React render, which is one frame late. */
+      stage.style.touchAction = 'none';
+      stage.style.userSelect = 'none';
+      const zone = grabZoneFor(
+        event.clientX,
+        event.clientY,
+        window.innerWidth,
+        window.innerHeight,
+        event.pointerType === 'touch' || event.pointerType === 'pen',
+      );
       dragRef.current = {
         pointerId: event.pointerId,
         startX: event.clientX,
@@ -484,6 +509,7 @@ export function PageTurnStage({
         dir: null,
         locked: false,
         abandoned: false,
+        zone,
         gate: null,
         samples: [],
         span: 0,
@@ -512,11 +538,38 @@ export function PageTurnStage({
          even while the sheet prepares — the gate buffers until it attaches. */
       if (!drag.locked && (pendingRef.current || sessionRef.current)) return;
 
-      const dx = event.clientX - drag.startX;
-      const dy = event.clientY - drag.startY;
+      /* Coalesced events give the sheet every intermediate sample on tablets
+         that report 120Hz+ touches — the fold follows the finger without
+         skipping frames between React's synthetic events. */
+      const native = event.nativeEvent as PointerEvent & {
+        getCoalescedEvents?: () => PointerEvent[];
+      };
+      let moves: Array<{ clientX: number; clientY: number; t: number }>;
+      try {
+        const coalesced = native.getCoalescedEvents?.();
+        if (coalesced && coalesced.length > 0) {
+          moves = coalesced.map((e) => ({
+            clientX: e.clientX,
+            clientY: e.clientY,
+            t: e.timeStamp,
+          }));
+        } else {
+          moves = [
+            { clientX: event.clientX, clientY: event.clientY, t: performance.now() },
+          ];
+        }
+      } catch {
+        moves = [
+          { clientX: event.clientX, clientY: event.clientY, t: performance.now() },
+        ];
+      }
+
+      const last = moves[moves.length - 1];
+      const dx = last.clientX - drag.startX;
+      const dy = last.clientY - drag.startY;
 
       if (!drag.locked) {
-        const kind = classifyMove(dx, dy);
+        const kind = classifyMove(dx, dy, slopForZone(drag.zone));
         if (kind === 'abandon') {
           drag.abandoned = true;
           invalidateWarmCapture();
@@ -548,8 +601,9 @@ export function PageTurnStage({
         drag.dir = dir;
         drag.target = target;
         /* Span from the grab point: a sweep to the opposite edge finishes
-           the turn; the fold moves at roughly finger speed. */
-        drag.span = spanForGrab(window.innerWidth, drag.startX, dir);
+           the turn; the fold moves at roughly finger speed. Edges and
+           corners use a shorter sweep so a small flick completes. */
+        drag.span = spanForGrab(window.innerWidth, drag.startX, dir, drag.zone);
         drag.gate = createTurnGate();
         gateRef.current = drag.gate;
         intentDirRef.current = dir;
@@ -570,8 +624,13 @@ export function PageTurnStage({
          session, so a single render here is enough. */
       sessionRef.current?.render(progress);
 
-      const advance = drag.dir === 1 ? -dx : dx;
-      drag.samples = pushSample(drag.samples, performance.now(), advance);
+      for (const sample of moves) {
+        const sampleAdvance =
+          drag.dir === 1
+            ? -(sample.clientX - drag.startX)
+            : sample.clientX - drag.startX;
+        drag.samples = pushSample(drag.samples, sample.t, sampleAdvance);
+      }
     },
     [navigate, targetFor, endDragVisual],
   );

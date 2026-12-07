@@ -30,7 +30,8 @@ export type CurlSession = {
   mount(): void;
   captureIncoming(): Promise<boolean>;
   animate(durationMs: number): Promise<void>;
-  /** Paint the sheet at an exact progress. No-ops until the floor is captured. */
+  /** Paint the sheet at an exact progress. Tracks the finger immediately;
+      the incoming floor swaps in whenever its rasterise finishes. */
   render(progress: number): void;
   /** Ease the sheet from wherever it is to `to`, then resolve. */
   settle(to: 0 | 1, durationMs: number, easing: EasingFunction): Promise<void>;
@@ -71,14 +72,16 @@ export async function prepareCurl(dir: 1 | -1): Promise<CurlSession | null> {
 
   let mounted = false;
   let aborted = false;
-  let ready = false;
   let current = 0;
   let frame = 0;
   let onResize: (() => void) | null = null;
 
+  /* Paint as soon as the outgoing sheet exists — the finger must never wait
+     for the incoming floor rasterise. Before the floor arrives the renderer
+     clears to page ivory, so an early peel still reads as paper lifting. */
   const paint = (progress: number) => {
     current = progress;
-    if (ready) renderer?.render(progress);
+    if (!aborted) renderer?.render(progress);
   };
 
   const session: CurlSession = {
@@ -99,7 +102,6 @@ export async function prepareCurl(dir: 1 | -1): Promise<CurlSession | null> {
         const incoming = await captureShell();
         if (aborted) return false;
         renderer?.setIncoming(incoming);
-        ready = true;
         /* Repaint at the finger's current progress — never snap to 0.
            Resetting here made the sheet jump flat the moment the floor
            arrived mid-drag. */

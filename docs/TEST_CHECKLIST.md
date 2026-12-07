@@ -103,16 +103,20 @@ runner). CI runs `npm test` between lint and build.
 
 - [x] `gestureSpan` scales with the viewport inside practical bounds;
   `spanForGrab` shrinks from a grab point so a sweep to the opposite edge
-  finishes the turn, with a 160 px floor
+  finishes the turn, with a 110 px floor; edge/corner zones cap the sweep
+  shorter than the centre
+- [x] `grabZoneFor` labels corners/edges/centre (wider band for touch);
+  `slopForZone` locks sooner on edges (4 px) and corners (3 px) than centre
 - [x] `classifyMove`: hold inside the slop box, lock on horizontal-dominant
-  travel, abandon on vertical-dominant (and on a dead-straight diagonal)
+  travel, abandon on vertical-dominant (and on a dead-straight diagonal);
+  zone slop locks a shorter nudge
 - [x] `directionForDelta` (left = forward), `progressFor` (linear, clamped at
   both ends, safe on a degenerate span)
 - [x] `velocityOf` / `pushSample`: windowed, sample-capped, zero with <2 samples
 - [x] `shouldCommit`: progress threshold, flick shortcut, no reverse flick and
   no near-zero hold
 - [x] `commitDuration` / `returnDuration` (far commit takes longer; spring-back
-  scales with distance, clamped 160–420 ms)
+  scales with distance, clamped 120–300 ms; commit ≤ 520 ms)
 - [x] `createTurnGate`: first release wins, release-before-wait resolves,
   buffered progress painted on attach, rollback does not chase the finger and
   stops painting
@@ -233,6 +237,12 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
   release springs back to the origin room without a second curl; prev/next
   arrows, Arrow/PageUp/PageDown and browser back/forward still turn
   automatically; canvas mounts for the turn and is removed afterwards
+- [ ] **Touch / tablet pass**: edge and corner grabs lock with a smaller
+  flick than the centre; the sheet starts peeling before the floor capture
+  finishes (no dead wait under the finger); `touch-action` is off for the
+  whole gesture (a vertical room scroll never becomes a page turn); arrows
+  are easy to hit; forward and back swipes both work; reduced motion still
+  crossfades
 - [ ] Reduced motion (or no WebGL): short crossfade leaf instead of the sheet
 - [ ] Each arrival updates `document.title` and the polite live region —
   bare room titles (no `— BARBIE` suffix); `/collaborations/questions`,

@@ -2,24 +2,52 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyMove,
   commitDuration,
+  CORNER_SLOP_PX,
   createTurnGate,
   directionForDelta,
+  EDGE_SLOP_PX,
   FLICK_MIN_P,
   FLICK_MIN_V,
   gestureSpan,
+  grabZoneFor,
   progressFor,
   pushSample,
   returnDuration,
   shouldCommit,
+  slopForZone,
   spanForGrab,
   velocityOf,
 } from './gesture';
 
 describe('gestureSpan', () => {
   it('scales with the viewport but stays within practical bounds', () => {
-    expect(gestureSpan(400)).toBe(288);
-    expect(gestureSpan(1200)).toBe(720);
-    expect(gestureSpan(100)).toBe(240);
+    expect(gestureSpan(400)).toBe(248);
+    expect(gestureSpan(1200)).toBe(640);
+    expect(gestureSpan(100)).toBe(200);
+  });
+});
+
+describe('grabZoneFor', () => {
+  it('labels corners, edges and the centre', () => {
+    expect(grabZoneFor(10, 10, 1024, 768)).toBe('corner');
+    expect(grabZoneFor(10, 400, 1024, 768)).toBe('edge');
+    expect(grabZoneFor(1010, 760, 1024, 768)).toBe('corner');
+    expect(grabZoneFor(512, 384, 1024, 768)).toBe('center');
+  });
+
+  it('widens the band for touch pointers', () => {
+    /* 70px from the left is centre with a mouse, edge with a finger. */
+    expect(grabZoneFor(70, 384, 1024, 768, false)).toBe('center');
+    expect(grabZoneFor(70, 384, 1024, 768, true)).toBe('edge');
+  });
+});
+
+describe('slopForZone', () => {
+  it('locks sooner on edges and corners than in the centre', () => {
+    expect(slopForZone('corner')).toBe(CORNER_SLOP_PX);
+    expect(slopForZone('edge')).toBe(EDGE_SLOP_PX);
+    expect(slopForZone('center')).toBeLessThan(EDGE_SLOP_PX + 4);
+    expect(slopForZone('corner')).toBeLessThan(slopForZone('center'));
   });
 });
 
@@ -39,9 +67,17 @@ describe('spanForGrab', () => {
   });
 
   it('never demands an impossibly short or long drag', () => {
-    expect(spanForGrab(1200, 4, 1)).toBe(160);
-    expect(spanForGrab(1200, 1196, -1)).toBe(160);
-    expect(spanForGrab(320, 320, 1)).toBeGreaterThanOrEqual(160);
+    expect(spanForGrab(1200, 4, 1)).toBe(110);
+    expect(spanForGrab(1200, 1196, -1)).toBe(110);
+    expect(spanForGrab(320, 320, 1)).toBeGreaterThanOrEqual(110);
+  });
+
+  it('shortens the sweep for edge and corner grabs', () => {
+    const centre = spanForGrab(1200, 600, 1, 'center');
+    const edge = spanForGrab(1200, 600, 1, 'edge');
+    const corner = spanForGrab(1200, 600, 1, 'corner');
+    expect(edge).toBeLessThanOrEqual(centre);
+    expect(corner).toBeLessThan(edge);
   });
 });
 
@@ -63,6 +99,13 @@ describe('classifyMove', () => {
 
   it('treats a dead-straight diagonal as abandon, not lock', () => {
     expect(classifyMove(12, 12)).toBe('abandon');
+  });
+
+  it('locks with the zone slop once past a shorter travel', () => {
+    /* A 5px horizontal nudge is a hold in the centre but a lock on an edge. */
+    expect(classifyMove(-5, 1)).toBe('hold');
+    expect(classifyMove(-5, 1, EDGE_SLOP_PX)).toBe('lock');
+    expect(classifyMove(-4, 1, CORNER_SLOP_PX)).toBe('lock');
   });
 });
 
@@ -159,8 +202,14 @@ describe('settle durations', () => {
 
   it('lengthens the spring-back the further it has to travel', () => {
     expect(returnDuration(0.9)).toBeGreaterThan(returnDuration(0.1));
-    expect(returnDuration(0)).toBeGreaterThanOrEqual(160);
-    expect(returnDuration(1)).toBeLessThanOrEqual(420);
+    expect(returnDuration(0)).toBeGreaterThanOrEqual(120);
+    expect(returnDuration(1)).toBeLessThanOrEqual(300);
+  });
+
+  it('keeps settle times snappy for touch', () => {
+    /* Worst case (release at 0 with no flick) must stay well under a second. */
+    expect(commitDuration(0, 0)).toBeLessThanOrEqual(520);
+    expect(returnDuration(1)).toBeLessThanOrEqual(300);
   });
 });
 
