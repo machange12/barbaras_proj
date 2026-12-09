@@ -54,7 +54,7 @@ the price of never paying for a room the reader does not open.
 | --- | --- | --- |
 | `RoomPage` | catalogue rooms (Essays, Notes, Books, Collections, Creative Writing, the three protected list rooms) | first room opened |
 | `FoyerPage`, `AboutPage`, `ConceptIndexPage`, `GenealogyPage`, `RedThreadPage`, `UnfinishedArchivePage` | one chunk per room | that room is opened |
-| `ExchangeRoute` + one chunk per Exchange screen | the Exchange frame, Question Room, Counterargument Archive, Correspondence, respond form | The Exchange is opened |
+| `ExchangeRoute` + `ExchangeHome` + `CorrespondencePage` | the Collaborations frame, its single page (published work + request form), and the private letter | Collaborations is opened |
 | `ReadingView` | reading sheet, Markdown pipeline, relationship data for the connections block | a piece is opened (deep link counts) |
 | `Reveal` | framer-motion (since replaced — see the update below) | any room frame (all of them use it) |
 | `GraphSvg` | the SVG drawing | only when a graph actually has something to draw |
@@ -208,9 +208,34 @@ Notes:
 - Whole-site totals and the open CSS item below are unchanged in character:
   CSS remains one file (~100 kB raw / ~18 kB gz).
 
+## Update — curl entrance, one-page Collaborations (2026-12-09)
+
+Stage 8 reuses the lazy curl for the entrance (`CurlOptions` lets any
+element be the sheet or the floor) and deletes the three extra Exchange
+screens. The request form is mailto-only, so `CollaborationRequest` rides
+in the `ExchangeHome` chunk rather than pulling `SubmissionForm` earlier
+than a letter needs it; `SubmissionForm` itself is unchanged in size.
+
+| Measure | Stage 7 | Stage 8 | Change |
+| --- | ---: | ---: | ---: |
+| Entry JS (empty archive) | 328.10 kB / 104.02 kB gz | **331.60 kB / 105.12 kB gz** | +3.50 kB / +1.10 kB gz |
+| `curl-*.js` (lazy) | 26.82 kB / 10.31 kB gz | **27.13 kB / 10.46 kB gz** | +0.31 kB / +0.15 kB gz |
+| CSS | 100.19 kB / 17.67 kB gz | **101.95 kB / 18.06 kB gz** | +1.76 kB / +0.39 kB gz |
+| `ExchangeHome-*.js` | — | **5.11 kB / 1.86 kB gz** | single Collaborations page |
+
+Notes:
+
+- Entry growth is the entrance-curl wiring (prepare options, cover freeze,
+  always-mounted `.gate__shell`) and the chrome subtitle — first-paint code.
+- The curl chunk grows slightly for `CaptureOptions` / `CurlOptions`.
+- CSS gains genealogy-tree inks, the thread ornament and chrome identity
+  rules; exchange screen styles for the Question Room / rules list left with
+  the deleted pages.
+- Whole-site JS is slightly smaller (three screen chunks gone).
+
 ## Open items
 
-- CSS is still one file (100.19 kB / 17.67 kB gz today; 99.57 kB at the
+- CSS is still one file (101.95 kB / 18.06 kB gz today; 99.57 kB at the
   split). Per-room CSS would only matter if the archive's styles keep
   growing; today the split is not worth the request.
 

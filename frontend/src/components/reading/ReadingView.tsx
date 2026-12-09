@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Keyb
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { EmptyState } from '../editorial/EmptyState';
-import { FeedbackPanel } from './FeedbackPanel';
+import { ResponseComposer } from './ResponseComposer';
 import { Markdown } from '../editorial/Markdown';
 import { allConcepts, allItems, getAdjacentEntries, getItem } from '../../content';
 import { buildGraph, neighbors } from '../../content/graph';
@@ -112,8 +112,10 @@ export function ReadingView() {
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      /* Sealed behind the cover — its own Escape means "enter now". */
+      if (document.querySelector('.entrance')) return;
       const active = document.activeElement;
-      if (active?.closest('.entrance, .toc')) return;
+      if (active?.closest('.toc')) return;
       event.preventDefault();
       close();
     };
@@ -274,9 +276,8 @@ export function ReadingView() {
                   Responses
                 </h2>
                 <PublishedResponses targetId={entry.id} />
+                <ResponseComposer entry={entry} />
               </section>
-
-              <FeedbackPanel entry={entry} />
 
               <footer className="reading__footer">
                 <Link className="reading__link" onClick={close} to={roomPath}>

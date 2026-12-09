@@ -11,7 +11,7 @@ optional, zero-dependency Node process serves reader submissions.
 ## What It Is
 
 An ivory entrance screen — pink BARBIE, *The Mysteries of a Philosopher*, gold
-ornamental borders — swings open like a book board into a light editorial
+ornamental borders — peels away with the archive's page curl into a light editorial
 archive of fifteen rooms: antique ivory paper, burgundy and gold structure,
 saturated pink for display. A chrome control flips the whole site to a deep
 burgundy-black theme (persisted, `prefers-color-scheme` respected until you
@@ -39,7 +39,7 @@ Collaborations · Members' Library · Index · About.
 | `/red-thread` | The Red Thread (alias `/the-red-thread`) |
 | `/unfinished` | Unfinished Archive (owner-gated; drafts live here) |
 | `/index` | Index |
-| `/collaborations` | Collaborations (alias `/exchange`; `questions`, `counterarguments`, `correspondence`, `respond/…`) |
+| `/collaborations` | Collaborations (alias `/exchange`; `correspondence`, with `questions`, `counterarguments`, `respond/…` redirected here) |
 | `/about` | About |
 | `/:room/:slug` | Reading view (ivory sheet, prev/next) |
 | `/admin/exchange` | Collaborations moderation console (outside the book) |
@@ -92,9 +92,9 @@ frontend/
       gate/                PassphraseGate (Members' Library / Unfinished Archive)
       layout/              RootLayout, RoomChrome, RoomIndexOverlay, ShellFooter
       editorial/           EntryList, FeaturedEntry, Markdown, EmptyState
-      features/            GraphSvg (Genealogy / Red Thread drawing)
+      features/            GraphSvg (Red Thread drawing), GenealogyTree (branching lineage)
       pageturn/            PageTurnStage, gesture (finger-driven turn maths), curl/ (WebGL page curl)
-      reading/             ReadingView overlay + FeedbackPanel
+      reading/             ReadingView overlay + ResponseComposer
       ui/                  Reveal, ChunkBoundary
     content/
       rooms.ts             THE config: rooms, routes, aliases, ornaments
@@ -200,10 +200,12 @@ For a production API on another origin, set `VITE_EXCHANGE_API_BASE` when you
 build (use the real endpoint you deploy — do not invent one). Storage is a
 JSON file at `frontend/.exchange/submissions.json` (gitignored).
 
-**If the API is not running, the site says so.** Every submission form renders
-disabled with an explicit "not connected" notice rather than pretending to
-accept anything; the Counterargument Archive and the moderation console do the
-same. The static deployment is honest about the missing connection.
+**If the API is not running, the site says so.** Submission forms keep their
+fields and show one honest line pointing at the archive's address; **Open a
+letter** hands the composed note to the reader's own mail app instead of
+pretending to store it. The Collaborations list shows a notice rather than an
+empty list that would read as "nothing here"; the moderation console refuses
+to show a fake empty queue.
 
 Requires Node 22.18+ (the server is TypeScript executed directly via Node's
 type stripping).
@@ -246,8 +248,9 @@ deploy — see above.
 - `prefers-reduced-motion` (and the in-app motion toggle) collapses the entrance,
   page turns, and reveals to short fades (or nothing).
 - The entrance is one ivory screen with a single **Enter** control; Escape enters
-  immediately, and content stays mounted behind an inert overlay so a failed or
-  skipped animation can never trap the reader.
+  immediately, the cover peels away with the page curl (book board under reduced
+  motion or without WebGL), and content stays mounted behind an inert overlay so
+  a failed or skipped animation can never trap the reader.
 - Light/dark theme: a chrome control writes `html[data-theme]` and the
   `barbie:theme` preference; an inline script in `index.html` applies it before
   first paint, and `theme-color` follows. Until you choose, the OS preference

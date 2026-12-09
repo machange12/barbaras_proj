@@ -34,6 +34,16 @@ function shellElement(): HTMLElement | null {
   return document.querySelector<HTMLElement>('.shell');
 }
 
+/**
+ * What to rasterise, and how to prepare it. Anything but the live `.shell`
+ * (the entrance cover, say) is passed in as `root`.
+ */
+export type CaptureOptions = {
+  root?: HTMLElement | null;
+  /** Runs on the fresh clone before it is parked in the document. */
+  prepareClone?: (clone: HTMLElement) => void;
+};
+
 function excludeNoise(node: Element): boolean {
   return !node.classList?.contains('toc');
 }
@@ -97,9 +107,9 @@ function compensateScrolls(original: Element, clone: Element): void {
 }
 
 /** Rasterise the live shell (or a faithful clone of it) to a canvas. */
-export async function captureShell(): Promise<HTMLCanvasElement> {
-  const shell = shellElement();
-  if (!shell) throw new Error('page-curl: no .shell to capture');
+export async function captureShell(options: CaptureOptions = {}): Promise<HTMLCanvasElement> {
+  const shell = options.root ?? shellElement();
+  if (!shell) throw new Error('page-curl: nothing to capture');
 
   /* The clone must be in the document while html-to-image walks it:
      `getComputedStyle` on a detached node returns empty values, which
@@ -108,6 +118,7 @@ export async function captureShell(): Promise<HTMLCanvasElement> {
      `left` both serialise into the SVG foreignObject and blank the
      raster in Chromium. Nothing flashes because the live shell is opaque. */
   const clone = shell.cloneNode(true) as HTMLElement;
+  options.prepareClone?.(clone);
   const width = shell.clientWidth;
   const height = shell.clientHeight;
   clone.style.position = 'fixed';

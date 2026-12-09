@@ -1,24 +1,18 @@
-import { Suspense, lazy } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '../../components/editorial/EmptyState';
+import { GenealogyTree } from '../../components/features/GenealogyTree';
 import { allConcepts, allItems } from '../../content';
 import { buildGraph, conceptGroups, neighbors } from '../../content/graph';
 import { pathForNode } from '../../content/links';
 import { getRoom } from '../../content/rooms';
 import { FeatureRoom } from '../room/RoomScaffold';
 
-/* The drawing is only worth loading when there is something to draw, so it is
-   its own chunk fetched the moment a graph exists. */
-const GraphSvg = lazy(() =>
-  import('../../components/features/GraphSvg').then((m) => ({ default: m.GraphSvg })),
-);
-
 const room = getRoom('genealogy');
 
 /**
  * Intellectual Genealogy — relationships between ideas, thinkers, books and
- * this archive's own writing. One drawing, one list; both read the same
- * `buildGraph` output as every other relationship feature.
+ * this archive's own writing. One branching drawing, one list; both read the
+ * same `buildGraph` output as every other relationship feature.
  */
 export function GenealogyPage() {
   if (!room) return null;
@@ -40,9 +34,7 @@ export function GenealogyPage() {
       </p>
 
       <div className="graph-frame">
-        <Suspense fallback={<p className="meta graph-frame__pending">Drawing the connections…</p>}>
-          <GraphSvg graph={graph} />
-        </Suspense>
+        <GenealogyTree graph={graph} />
       </div>
 
       <ul className="concept-groups">

@@ -329,9 +329,10 @@ Admin password comes from `EXCHANGE_ADMIN_PASSWORD`; without it the API answers
 ### When storage is not running
 
 The browser probes `/api/exchange/health` once. If nothing answers, every form
-renders **disabled** with an explicit notice — it never pretends to accept a
-submission. The Counterargument Archive shows a "not connected" notice instead
-of an empty list that would read as "nothing here".
+stays available with an explicit notice — it never pretends to accept a
+submission. Sending hands the composed note to the reader's mail app instead.
+The Collaborations list shows a short notice instead of an empty list that
+would read as "nothing here".
 
 ---
 

@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '../../components/editorial/EmptyState';
+import { ThreadOrnament } from '../../components/features/ThreadOrnament';
 import { allConcepts, allItems } from '../../content';
 import { buildGraph, edgesFor } from '../../content/graph';
 import { pathForNode } from '../../content/links';
@@ -18,7 +19,8 @@ const room = getRoom('red-thread');
 /**
  * The Red Thread — the visible line between related works and concepts.
  * Same `buildGraph` data as Intellectual Genealogy, drawn as one continuous
- * set of threads rather than grouped by concept.
+ * set of threads rather than grouped by concept. With nothing related yet,
+ * one loose strand drifts under the empty state.
  */
 export function RedThreadPage() {
   if (!room) return null;
@@ -30,7 +32,12 @@ export function RedThreadPage() {
     .filter((row) => row.links > 0);
 
   if (graph.edges.length === 0) {
-    return <EmptyState message={room.emptyMessage} title={room.emptyTitle} />;
+    return (
+      <div className="feature">
+        <EmptyState message={room.emptyMessage} title={room.emptyTitle} />
+        <ThreadOrnament />
+      </div>
+    );
   }
 
   return (

@@ -19,9 +19,14 @@ function rememberEntry() {
   }
 }
 
+/**
+ * Keeps the book closed until the reader opens it. The shell underneath is
+ * mounted from the first frame — inert, silent and ignoring the pointer, but
+ * already laid out — so the cover's page-curl has a real floor to reveal and
+ * the foyer never waits on a chunk after Enter.
+ */
 export function EntranceGate({ children }: { children: ReactNode }) {
   const [entered, setEntered] = useState(hasEntered);
-  const [revealed, setRevealed] = useState(entered);
 
   useEffect(() => {
     if (entered) {
@@ -36,13 +41,8 @@ export function EntranceGate({ children }: { children: ReactNode }) {
     };
   }, [entered]);
 
-  const handleReveal = useCallback(() => {
-    setRevealed(true);
-  }, []);
-
   const handleEnter = useCallback(() => {
     rememberEntry();
-    setRevealed(true);
     setEntered(true);
     /* the cover was a modal: hand focus to the room the reader has opened */
     window.requestAnimationFrame(() => {
@@ -52,16 +52,14 @@ export function EntranceGate({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {revealed ? (
-        <div
-          aria-hidden={!entered ? true : undefined}
-          className={!entered ? 'pointer-events-none' : undefined}
-          inert={!entered}
-        >
-          {children}
-        </div>
-      ) : null}
-      {!entered ? <EntranceCover onEnter={handleEnter} onReveal={handleReveal} /> : null}
+      <div
+        aria-hidden={entered ? undefined : true}
+        className="gate__shell"
+        inert={!entered}
+      >
+        {children}
+      </div>
+      {!entered ? <EntranceCover onEnter={handleEnter} /> : null}
     </>
   );
 }

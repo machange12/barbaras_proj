@@ -66,6 +66,13 @@
   backdrop-filter: blur(6px);
 }
 
+.chrome__identity {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(0.5rem, 1.4vw, 1.15rem);
+  min-width: 0;
+}
+
 .chrome__brand {
   display: inline-flex;
   align-items: center;
@@ -77,37 +84,38 @@
   letter-spacing: 0.3em;
   text-transform: uppercase;
   color: var(--c-ink);
+  flex: none;
 }
 
 .chrome__brand:hover {
   color: var(--c-dusty-rose);
 }
 
-.chrome__room {
-  display: flex;
-  flex-direction: column;
+.chrome__subtitle {
   min-width: 0;
-  margin-right: auto;
-  padding-left: clamp(0.4rem, 1.6vw, 1.25rem);
-  border-left: 1px solid var(--room-line);
-}
-
-.chrome__room-kicker {
-  font-family: var(--font-mono);
-  font-size: 0.56rem;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--room-accent);
-}
-
-.chrome__room-title {
   font-family: var(--font-display);
-  font-size: clamp(0.95rem, 2.2vw, 1.15rem);
-  line-height: 1.1;
-  color: var(--c-ink);
+  font-size: clamp(0.72rem, 1.3vw, 0.92rem);
+  font-style: italic;
+  letter-spacing: 0.05em;
+  color: var(--room-fg-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The subtitle lives in the header on wider screens only; on a phone the
+   brand and the controls need the room. */
+@media (max-width: 780px) {
+  .chrome__subtitle {
+    display: none;
+  }
+}
+
+.chrome__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
 }
 
 .chrome__actions {
@@ -115,6 +123,8 @@
   align-items: center;
   gap: 0.35rem;
   flex: none;
+  padding-left: clamp(0.35rem, 1vw, 0.8rem);
+  border-left: 1px solid var(--room-line);
 }
 
 .chrome__btn {
@@ -292,6 +302,18 @@
   color: var(--room-fg);
 }
 
+/* The archive's own line, set directly beneath the identity. */
+.foyer__tagline {
+  margin: 0;
+  max-width: 36rem;
+  font-family: var(--font-ui);
+  font-size: clamp(0.82rem, 1.7vw, 0.98rem);
+  font-weight: 400;
+  line-height: 1.75;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--room-fg) 74%, transparent);
+}
+
 .room__section-title {
   margin: 0 0 0.75rem;
   font-family: var(--font-display);
@@ -343,16 +365,6 @@
   line-height: 1.65;
 }
 
-.room__placeholder {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  max-width: 40rem;
-  padding: clamp(1.25rem, 3vw, 2rem);
-  border: 1px dashed var(--room-line);
-  background: var(--room-surface);
-}
-
 .room .meta {
   color: var(--room-fg-muted);
 }
@@ -389,13 +401,5 @@
 }
 
 .room-recent__link:hover .room-recent__title {
-  color: var(--room-accent);
-}
-
-.room__placeholder-tag {
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
   color: var(--room-accent);
 }

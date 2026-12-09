@@ -926,8 +926,12 @@ export function PageTurnStage({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      /* The cover seals the book until the reader enters: focus usually sits
+         on its Enter control, but a click can leave it on `body`, so ask
+         whether the cover exists rather than where focus landed. */
+      if (document.querySelector('.entrance')) return;
       const active = document.activeElement as HTMLElement | null;
-      if (active?.closest('.entrance, .reading, .toc')) return;
+      if (active?.closest('.reading, .toc')) return;
       if (active?.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (pendingRef.current || sessionRef.current || leaf) return;
 

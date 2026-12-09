@@ -7,6 +7,7 @@ import {
   type SubmissionKind,
 } from '../../lib/exchangeRules';
 import { probeExchange, useExchangeStatus } from '../../lib/exchangeStatus';
+import { site } from '../../content/site';
 
 export type FormTarget = {
   id: string;
@@ -32,11 +33,11 @@ const DEFAULT_KINDS: SubmissionKind[] = [
 ];
 
 /**
- * The single submission form used by every Exchange screen.
+ * The single submission form used by every response and letter.
  *
- * It refuses to pretend: with no storage behind it, the fields are disabled
- * and the notice says exactly what is missing. With storage, it validates
- * client-side, then sends and reports only what the server said.
+ * It validates what the reader wrote, sends it, and reports only what came
+ * back. When nothing is listening, it says so in one line and offers the
+ * author's address instead — never a technical explanation.
  */
 export function SubmissionForm({
   fixedKind,
@@ -73,7 +74,27 @@ export function SubmissionForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!connected || busy) return;
+    if (checking || busy) return;
+
+    /* Nothing is listening: hand the same note to the reader's own mail app
+       rather than swallowing it behind a disabled button. */
+    if (!connected) {
+      if (!body.trim()) {
+        setIssues([{ field: 'body', message: 'Write your note first.' }]);
+        return;
+      }
+      const lines: string[] = [];
+      if (passage.trim()) lines.push(`> ${passage.trim()}`, '');
+      lines.push(body.trim());
+      if (name.trim()) lines.push('', `From ${name.trim()}`);
+      if (email.trim()) lines.push(`Reply to ${email.trim()}`);
+      const subject = target ? `${KIND_LABELS[kind]} — ${target.title}` : KIND_LABELS[kind];
+      setIssues([]);
+      window.location.href = `mailto:${site.contactEmail}?subject=${encodeURIComponent(
+        subject,
+      )}&body=${encodeURIComponent(lines.join('\n'))}`;
+      return;
+    }
 
     const payload = {
       kind,
@@ -134,17 +155,15 @@ export function SubmissionForm({
 
       {unavailable ? (
         <p className="notice notice--warn" role="status">
-          <strong>Submissions are not connected in this deployment.</strong> No
-          storage endpoint answered at <code>/api/exchange</code>, so this form
-          will not accept anything — sending would only pretend. To enable it,
-          run the local API (<code>npm run exchange</code> in <code>frontend/</code>)
-          or point the site at a host that serves it.
+          <strong>This form is not connected here.</strong> Send your note by email
+          instead — <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a> —
+          and it will reach the author just the same.
         </p>
       ) : null}
 
       {checking ? (
         <p className="notice" role="status">
-          Checking whether storage is connected…
+          One moment…
         </p>
       ) : null}
 
@@ -162,7 +181,7 @@ export function SubmissionForm({
             </label>
             <select
               className="form__input"
-              disabled={!connected}
+              disabled={checking}
               id="submission-kind"
               onChange={(event) => setKind(event.target.value as SubmissionKind)}
               value={kind}
@@ -185,7 +204,7 @@ export function SubmissionForm({
             </label>
             <textarea
               className="form__input"
-              disabled={!connected}
+              disabled={checking}
               id="submission-passage"
               maxLength={LIMITS.passage}
               onChange={(event) => setPassage(event.target.value)}
@@ -207,7 +226,7 @@ export function SubmissionForm({
           </label>
           <textarea
             className="form__input form__input--tall"
-            disabled={!connected}
+            disabled={checking}
             id="submission-body"
             maxLength={LIMITS.body}
             onChange={(event) => setBody(event.target.value)}
@@ -231,7 +250,7 @@ export function SubmissionForm({
             <input
               autoComplete="name"
               className="form__input"
-              disabled={!connected}
+              disabled={checking}
               id="submission-name"
               maxLength={LIMITS.name}
               onChange={(event) => setName(event.target.value)}
@@ -251,7 +270,7 @@ export function SubmissionForm({
             <input
               autoComplete="email"
               className="form__input"
-              disabled={!connected}
+              disabled={checking}
               id="submission-email"
               maxLength={LIMITS.email}
               onChange={(event) => setEmail(event.target.value)}
@@ -269,7 +288,7 @@ export function SubmissionForm({
         <div className="form__field form__check">
           <input
             checked={consent}
-            disabled={!connected}
+            disabled={checking}
             id="submission-consent"
             onChange={(event) => setConsent(event.target.checked)}
             type="checkbox"
@@ -289,7 +308,7 @@ export function SubmissionForm({
           <div className="form__field form__check">
             <input
               checked={nameConsent}
-              disabled={!connected}
+              disabled={checking}
               id="submission-name-consent"
               onChange={(event) => setNameConsent(event.target.checked)}
               type="checkbox"
@@ -331,31 +350,27 @@ export function SubmissionForm({
         <div className="form__actions">
           <button
             className="form__submit"
-            disabled={!connected || busy}
+            disabled={checking || busy}
             type="submit"
           >
-            {busy ? 'Sending…' : 'Send for review'}
+            {busy ? 'Sending…' : connected ? 'Send for review' : 'Open a letter'}
           </button>
           <p className="form__hint">
             {connected
-              ? 'Held for moderation. Nothing is published until it is approved.'
-              : 'Disabled until storage is connected.'}
+              ? 'Held for approval. Nothing appears until it is approved.'
+              : 'Opens your mail app with what you have written.'}
           </p>
         </div>
 
         <p aria-live="polite" className="form__success" role="status">
-          {sent
-            ? 'Received. It is held as pending and will not appear publicly unless it is approved.'
-            : ''}
+          {sent ? 'Received. It is held for approval and appears only once it is approved.' : ''}
         </p>
       </form>
 
       <p className="notice notice--privacy">
-        <strong>Privacy.</strong> Anonymous submissions are allowed. An email
-        address, if you give one, is used only if the author needs to reply and
-        is never published. Your IP address is not stored — it is used only to
-        rate-limit abuse during the request. Correspondence is kept separate from
-        public responses and is never listed publicly.
+        <strong>Privacy.</strong> Writing anonymously is fine. An email address, if
+        you give one, is used only to reply and is never published. Correspondence
+        is kept apart from public responses and is never listed.
       </p>
     </div>
   );

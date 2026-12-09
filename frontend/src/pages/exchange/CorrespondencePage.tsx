@@ -1,3 +1,4 @@
+import { site } from '../../content/site';
 import { SubmissionForm } from './SubmissionForm';
 
 /**
@@ -9,16 +10,17 @@ export function CorrespondencePage() {
   return (
     <div className="feature">
       <p className="notice">
-        <strong>Private.</strong> Correspondence goes straight to the author and is
-        never published, never listed, and never shown to other readers. If you
-        would rather have a public exchange, use the response form on a piece
-        instead.
+        <strong>Private.</strong> A letter goes straight to the author and is never
+        published, never listed, and never shown to other readers. If you would
+        rather have a public exchange, respond from the foot of a piece instead.
       </p>
 
-      <SubmissionForm
-        fixedKind="correspondence"
-        heading="Write to the author"
-      />
+      <SubmissionForm fixedKind="correspondence" heading="Write to the author" />
+
+      <p className="meta text-ink/80">
+        Prefer your own mail app?{' '}
+        <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
+      </p>
     </div>
   );
 }

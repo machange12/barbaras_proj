@@ -2,7 +2,7 @@
 
 ## Project Transformation: The Reading Salon -> BARBIE
 
-**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Stage 4 (WebGL page curl; sound removed) complete. Stage 5 (light editorial palette, room renames, members gate, per-piece feedback) complete. Stage 6 (build-time title index, entry scaffolder) complete. Stage 7 (finger-driven curl, book-board entrance, dark mode, public book order) complete. Final audit complete (env-only API host and passphrases, navigation verified). **Blocked on the author:** real content, passphrase values, and any production API endpoint.
+**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Stage 4 (WebGL page curl; sound removed) complete. Stage 5 (light editorial palette, room renames, members gate, per-piece feedback) complete. Stage 6 (build-time title index, entry scaffolder) complete. Stage 7 (finger-driven curl, book-board entrance, dark mode, public book order) complete. Stage 8 (curl entrance, one-page Collaborations, chrome/room thinning, GenealogyTree, mailto fallbacks) complete. Final audit complete (env-only API host and passphrases, navigation verified). **Blocked on the author:** real content, passphrase values, and any production API endpoint.
 
 ---
 
@@ -805,6 +805,84 @@
 
 ---
 
+### Stage 8 — Curl entrance, one-page Collaborations, chrome thinning (2026-12-09)
+
+- [x] **Entrance peels with the page curl** — `EntranceCover` now stages
+  `idle → opening | curling → done`. Enter rasterises the cover as the
+  leaving sheet and the already-mounted `.shell` as the arriving floor
+  (`prepareCurl(1, { outgoing, incoming })`), hides the live cover under the
+  canvas, animates, then hands off. Reduced motion, a missing WebGL context
+  or a failed capture fall back to the Stage 7 book board. The curl module
+  and font embed are warmed while the reader looks at the cover; the cover
+  clone is frozen as `data-motion="reduced"` so entrance CSS never blanks
+  the sheet mid-rasterise. `EntranceGate` always mounts the shell behind an
+  `inert` `.gate__shell` (no reveal stage), so the floor is real on frame
+  one. Escape still enters immediately; focus hands to `#main-content`.
+- [x] **Collaborations is one page** — Question Room, Counterargument
+  Archive, `ExchangeNav` and the per-question respond form are deleted.
+  `ExchangeHome` shows published responses grouped by target piece, a
+  **Request a collaboration** mailto form (`CollaborationRequest`), and a
+  link to the private letter. Old sub-paths (`questions`,
+  `counterarguments`, `respond/*`) `<Navigate replace>` to the room root.
+  Room copy and empty state updated ("Nothing published together yet.").
+- [x] **Forms never dead-end** — with no API, `SubmissionForm` keeps its
+  fields enabled, says so in one line with the archive address, and
+  **Open a letter** hands the composed note to the reader's mail app.
+  `CollaborationRequest` is mailto-only (no storage). Correspondence still
+  offers both the API path and a mailto fallback.
+- [x] **ResponseComposer** replaces `FeedbackPanel`: one line at the foot of
+  the Responses block on published pieces expands the shared form; drafts
+  show nothing.
+- [x] **Chrome and rooms thinned** — `RoomChrome` is brand + subtitle
+  (hidden under 780 px) · Index · Motion · Dark/Light, with a rule before
+  the preference cluster. `RoomScaffold` drops breadcrumbs; a kicker that
+  only restates the title is not printed. Numeric room kickers removed from
+  the registry. `RoomScaffold`'s `nav` prop and `FeatureRoom`'s `nav` are
+  gone with the exchange strip. Shell footer regains **Write to the
+  Author** beside Enter again; colophon is the copyright line only.
+- [x] **About rewritten** — no invented biography (the reserved placeholder
+  section is removed entirely), h1 is "About the archive", rooms list kept,
+  correspondence section with **Write to the Author** mailto. About
+  description no longer promises a biographical note.
+- [x] **GenealogyTree** — new branching forest drawing
+  (`components/features/GenealogyTree.tsx`) for Intellectual Genealogy:
+  deterministic layout, cubic branch curves, gold/neutral ink only. Red
+  Thread still uses `GraphSvg` (`variant="thread"`). Empty genealogy keeps
+  its labelled empty state (no tree with nothing to draw).
+- [x] **ThreadOrnament** — empty Red Thread shows one drifting strand (SVG
+  `animate` between two cubic arrangements; still under reduced motion).
+- [x] **Registry copy** — `TO_SUPPLY` removed: The Study of Self and The
+  Discipline of the Body now carry short one-line descriptions; About's
+  empty state is "About the archive." Foyer tagline restyled
+  (`.foyer__tagline`). Contact address in `site.ts` is
+  `barbie12xo@gmail.com`.
+- [x] **Curl engine** — `prepareCurl` accepts `CurlOptions` (`outgoing` /
+  `incoming` / `incomingPromise`) so any element can be the sheet or the
+  floor; `captureShell` takes `CaptureOptions` (`root`, `prepareClone`).
+  Page-turn and reading-view Escape checks now ask whether `.entrance`
+  exists (focus may sit on `body` after a click on the cover).
+- [x] **Docs** — README, frontend README, `docs/CONTENT_MODEL.md`,
+  `docs/BUNDLE_REPORT.md` and `docs/TEST_CHECKLIST.md` brought in line with
+  the one-page Collaborations and the curl entrance.
+- [x] **Verification**: `npx tsc -b`, `npm run lint`, `npm test`
+  **224/224**, `npm run build` green (entry 331.60 kB / 105.12 kB gz, CSS
+  101.95 kB / 18.06 kB gz, lazy `curl` 27.13 kB / 10.46 kB gz). Headless
+  Chromium against `vite preview` **44/44, zero console/page errors**
+  (expected 502 probe noise excluded): 23-path route smoke; shell mounted
+  inert behind the cover; Enter peels with a canvas; reduced-motion board
+  path; Escape enters; chrome identity/nav/actions order and footer
+  controls; no breadcrumbs, kicker dropped when equal to title; About has
+  no invented bio; Collaborations one page + three redirects; collaboration
+  validation and enabled fields; API-down form mailto fallback; empty
+  genealogy state + Red Thread ornament; mobile overflow and entrance;
+  reserved reading sheet; foyer tagline and 12-room index. With temporary
+  fixtures (removed again): GenealogyTree 3 nodes / 2 edges, Red Thread
+  draws instead of ornamenting, ResponseComposer expands the form, foyer
+  and Articles list the fixtures — **8/8**, zero errors. Catalogue restored
+  to eleven empty arrays; titles regenerated.
+
+---
+
 ## Remaining Work
 
 - [ ] **Publish real content.** Every array under `src/content/entries/` is
@@ -815,9 +893,10 @@
 - [ ] **Collaborations (The Exchange) has no host.** `render.yaml` and
   `vercel.json` deploy the site statically, so `npm run exchange` only runs
   on a machine that has it. Decide whether to host the API somewhere, or
-  leave the site in its honest "not connected" state. When you have a real
-  URL, set `VITE_EXCHANGE_API_BASE` at build time (see `.env.example`) —
-  do not invent an endpoint.
+  leave the site in its honest mailto-fallback state (forms already hand
+  the note to the reader's mail app). When you have a real URL, set
+  `VITE_EXCHANGE_API_BASE` at build time (see `.env.example`) — do not
+  invent an endpoint.
 - [x] **Performance**: done — per-room code splitting, neighbour/hover/turn
   preloading, failed-chunk boundary, `docs/BUNDLE_REPORT.md`, and both open
   items closed: `Reveal` is now CSS + IntersectionObserver and framer-motion
@@ -854,19 +933,23 @@ for the author's own words or secrets.
   `npm run exchange` in production. Never put it in the frontend.
 - [ ] Which environment owns the moderation password (see Open decisions).
 
-### Room descriptions (`src/content/rooms.ts`, `TO_SUPPLY`)
+### Room descriptions (`src/content/rooms.ts`)
 
-- [ ] The Study of Self — description
-- [ ] The Discipline of the Body — description
+- [x] The Study of Self — short line in place (`Essays and notes on the study
+  of the self.`); polish welcome, nothing waits on it
+- [x] The Discipline of the Body — short line in place (`Essays and notes on
+  the discipline of the body.`); same
 
 (All other rooms ship their own copy. Long PLACEHOLDER empty-state
 paragraphs were replaced with short labelled lines in Stage 7 —
 `No essays yet.`, `No collections yet.`, etc. — so the old
-`TODO: author to supply` empty-message list is closed.)
+`TODO: author to supply` empty-message list is closed. Stage 8 removed
+`TO_SUPPLY` entirely.)
 
 ### Reserved, un-invented
 
-- [ ] About — the biographical note (`emptyTitle` says so explicitly)
+- [x] About — the biographical section was removed in Stage 8 (no invented
+  bio, no empty promise); correspondence remains
 - [ ] The Foyer — featured selection and recent list need real entries to exist
 
 ### Open decisions
@@ -874,9 +957,11 @@ paragraphs were replaced with short labelled lines in Stage 7 —
 - [ ] Which rooms the author actually wants to write in. The three protected
   list rooms (`study-of-self`, `discipline-of-the-body`, `private-study` →
   Members' Library) are wired but empty.
-- [ ] Whether the Question Room should ship with any questions at all, or stay
-  empty until the author has something to ask.
+- [x] Question Room screens are gone (Stage 8); `content/entries/questions.ts`
+  stays as a catalogue only if questions are ever filed under Collaborations
 - [ ] Where the Collaborations API should run in production (see Remaining Work).
+  With no host, every form already falls back to a letter in the reader's mail
+  app — the site is usable either way.
 - [ ] Whether the moderation password will be set per environment or shared.
 - [x] Gate passphrases are no longer in source. Set
   `VITE_OWNER_PASSPHRASE` and `VITE_MEMBER_PASSPHRASE` in `frontend/.env`
@@ -918,7 +1003,7 @@ paragraphs were replaced with short labelled lines in Stage 7 —
 | 2026-12-01 | Dangling `related[]` / `connections` refs are validation **errors** | Approved |
 | 2026-12-01 | Drafts readable only at `/unfinished/<slug>` | Approved |
 | 2026-12-01 | The Exchange: local file-backed API (`npm run exchange`), zero dependencies | Approved |
-| 2026-12-01 | Exchange forms are disabled and say so when storage is not connected | Approved |
+| 2026-12-01 | Exchange forms are disabled and say so when storage is not connected | Superseded (Stage 8: fields stay enabled and fall back to mailto) |
 | 2026-12-01 | Two-step moderation (approve, then publish) with consent required to publish | Approved |
 | 2026-12-01 | Correspondence is never published, by the server and by the public projection | Approved |
 | 2026-12-01 | Protected-room and About copy left as labelled placeholders for the author | Approved |
@@ -941,3 +1026,9 @@ paragraphs were replaced with short labelled lines in Stage 7 —
 | 2026-12-07 | Chrome shows brand only; room ledes and TOC meta lines removed; document titles stand alone without `— BARBIE` | Approved |
 | 2026-12-07 | Stage 7c: near-zero edge/corner slop (2/1 px), gate attaches at mount with floor capture in background, non-passive touchstart claims edge contacts only, tablet capture cap 1.25 | Done |
 | 2026-12-07 | Stage 7d: viewport-scaled grab bands, rAF-coalesced sheet paint, trackpad wheel swipe (96px / 1.5× dominance), grab-cursor edge hover, large-screen capture cap 1.25 | Done |
+| 2026-12-09 | Entrance peels with the same WebGL page curl as room turns; book board is the reduced-motion / no-WebGL fallback | Approved |
+| 2026-12-09 | Collaborations is one page (published list + mailto request + private letter); Question Room / Counterargument / respond screens redirect to the room | Approved |
+| 2026-12-09 | With no API, forms stay enabled and hand the note to the reader's mail app instead of a disabled button | Approved |
+| 2026-12-09 | Chrome is brand + subtitle · Index · Motion · Theme; room breadcrumbs and redundant kickers removed | Approved |
+| 2026-12-09 | About has no biographical placeholder section; correspondence is the only contact block | Approved |
+| 2026-12-09 | Genealogy draws a branching lineage tree; empty Red Thread carries one drifting strand ornament | Approved |

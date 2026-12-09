@@ -1,14 +1,13 @@
 import type { ReactNode } from 'react';
-import { Link, Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { Reveal } from '../../components/ui/Reveal';
 import { getRoom, type Room, type RoomId } from '../../content/rooms';
 
 /**
- * The shared frame every room is set in: breadcrumb, kicker, title, an
- * optional navigation strip (Collaborations uses it for its screens), the
- * rule, and whatever the room holds. No lede — room introductions are not
- * shown inside rooms. Room-to-room movement is the book's own page turn —
- * drag, swipe or arrow keys — rather than a pair of buttons.
+ * The shared frame every room is set in: one title, an optional navigation
+ * strip, the rule, and whatever the room holds. No breadcrumb and no repeated
+ * label — a room names itself once. Room-to-room movement is the book's own
+ * page turn — drag, swipe or arrow keys — rather than a pair of buttons.
  *
  * Rooms differ only in what they pass as `children`. The reading view is a
  * portal, so routes that need one simply put `<Outlet />` in the children.
@@ -29,23 +28,17 @@ export function RoomScaffold({
   wrap?: boolean;
   children: ReactNode;
 }) {
+  /* A kicker that only restates the title is dropped: one prominent title. */
+  const kicker = room.kicker.trim();
+  const showKicker = kicker.length > 0 && kicker !== room.title;
+
   return (
     <div className="room" data-room={room.id}>
       <div aria-hidden="true" className="room__ambient" data-ornament={room.ornament} />
       <div className="room__scroll">
         <div className="room__inner">
-          <nav aria-label="Breadcrumb" className="meta text-ink/75">
-            <Link className="transition-colors hover:text-pink" to="/">
-              The Foyer
-            </Link>
-            <span aria-hidden="true" className="px-3">
-              ·
-            </span>
-            <span>{room.title}</span>
-          </nav>
-
-          <p className="kicker mt-8">{room.kicker}</p>
-          <h1 className="room__title mt-4">{room.title}</h1>
+          {showKicker ? <p className="kicker">{kicker}</p> : null}
+          <h1 className={`room__title${showKicker ? ' mt-4' : ''}`}>{room.title}</h1>
 
           {typeof count === 'number' && count > 0 ? (
             <p className="meta mt-6 text-ink/75">
@@ -67,23 +60,20 @@ export function RoomScaffold({
 /**
  * A room whose content is a feature (Genealogy, Red Thread, Index,
  * Collaborations). Pass `children` for the feature itself, or nothing to
- * render the room's own child routes (Collaborations' screens) inside the
- * frame.
+ * render the room's own child routes inside the frame.
  */
 export function FeatureRoom({
   roomId,
-  nav,
   children,
 }: {
   roomId: RoomId;
-  nav?: ReactNode;
   children?: ReactNode;
 }) {
   const room = getRoom(roomId);
   if (!room) return null;
 
   return (
-    <RoomScaffold nav={nav} room={room} wrap={false}>
+    <RoomScaffold room={room} wrap={false}>
       {children ?? <Outlet />}
     </RoomScaffold>
   );

@@ -17,7 +17,6 @@ import {
 } from '../content/rooms';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import {
-  registerPatternLoader,
   registerReadingLoader,
   registerRoomLoader,
   registerScreenLoader,
@@ -45,10 +44,7 @@ const load = {
   conceptIndex: () => import('../pages/index/ConceptIndexPage'),
   exchangeRoute: () => import('../pages/exchange/ExchangeRoute'),
   exchangeHome: () => import('../pages/exchange/ExchangeHome'),
-  questionRoom: () => import('../pages/exchange/QuestionRoomPage'),
-  counterarguments: () => import('../pages/exchange/CounterargumentArchivePage'),
   correspondence: () => import('../pages/exchange/CorrespondencePage'),
-  respond: () => import('../pages/exchange/RespondPage'),
   about: () => import('../pages/about/AboutPage'),
   reading: () => import('../components/reading/ReadingView'),
   admin: () => import('../pages/exchange/AdminExchangePage'),
@@ -72,16 +68,9 @@ const ExchangeRoute = lazy(() =>
   load.exchangeRoute().then((m) => ({ default: m.default })),
 );
 const ExchangeHome = lazy(() => load.exchangeHome().then((m) => ({ default: m.ExchangeHome })));
-const QuestionRoomPage = lazy(() =>
-  load.questionRoom().then((m) => ({ default: m.QuestionRoomPage })),
-);
-const CounterargumentArchivePage = lazy(() =>
-  load.counterarguments().then((m) => ({ default: m.CounterargumentArchivePage })),
-);
 const CorrespondencePage = lazy(() =>
   load.correspondence().then((m) => ({ default: m.CorrespondencePage })),
 );
-const RespondPage = lazy(() => load.respond().then((m) => ({ default: m.RespondPage })));
 const AboutPage = lazy(() => load.about().then((m) => ({ default: m.AboutPage })));
 const ReadingView = lazy(() => load.reading().then((m) => ({ default: m.ReadingView })));
 const AdminExchangePage = lazy(() =>
@@ -106,14 +95,11 @@ const roomRenderLoaders: Record<RoomRender, PageLoader> = {
 for (const room of rooms) {
   registerRoomLoader([room.path, ...room.aliases], roomRenderLoaders[room.render]);
 }
-/* Collaborations' screens live under the room's canonical path; the pattern
-   loader matches the same prefix the canonical path produces. */
+/* Collaborations is one page with a private letter beside it; both are
+   registered so a hover warms them without waiting on a chunk. */
 const exchangeRoot = pathForRoom('exchange');
 registerScreenLoader(exchangeRoot, load.exchangeHome);
-registerScreenLoader(`${exchangeRoot}/questions`, load.questionRoom);
-registerScreenLoader(`${exchangeRoot}/counterarguments`, load.counterarguments);
 registerScreenLoader(`${exchangeRoot}/correspondence`, load.correspondence);
-registerPatternLoader((path) => path.startsWith(`${exchangeRoot}/respond/`), load.respond);
 registerReadingLoader(load.reading);
 
 /* --- routes -------------------------------------------------------------- */
@@ -168,10 +154,13 @@ function routeForRoom(room: Room): RouteObject | null {
         element: <ExchangeRoute />,
         children: [
           { index: true, element: <ExchangeHome /> },
-          { path: 'questions', element: <QuestionRoomPage /> },
-          { path: 'counterarguments', element: <CounterargumentArchivePage /> },
           { path: 'correspondence', element: <CorrespondencePage /> },
-          { path: 'respond/:roomId/:slug', element: <RespondPage /> },
+          /* Superseded screens: the Question Room and the archive of
+             counterarguments are one page now, and the per-question respond
+             form is gone with them. */
+          { path: 'questions', element: <Navigate replace to={exchangeRoot} /> },
+          { path: 'counterarguments', element: <Navigate replace to={exchangeRoot} /> },
+          { path: 'respond/*', element: <Navigate replace to={exchangeRoot} /> },
           { path: ':slug', element: <ReadingView /> },
         ],
       };

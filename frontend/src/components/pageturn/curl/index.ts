@@ -5,6 +5,7 @@ import {
   invalidateWarmCapture,
   takeWarmCapture,
   warmCaptureFonts,
+  type CaptureOptions,
 } from './capture';
 import { createCurlRenderer, type CurlRenderer } from './gl';
 
@@ -12,7 +13,7 @@ import { createCurlRenderer, type CurlRenderer } from './gl';
    The turn itself: one session = one canvas mounted over the viewport for
    the length of a single room-to-room turn.
 
-      prepareCurl       rasterise the outgoing shell (warm bitmap if the
+      prepareCurl       rasterise the outgoing sheet (warm bitmap if the
                         gesture already started one), spin up WebGL, paint
       mount             push the canvas over the live page (visually identical)
       captureIncoming   rasterise the shell again — now showing the new room
@@ -22,9 +23,25 @@ import { createCurlRenderer, type CurlRenderer } from './gl';
 
    Everything here lives in a lazy chunk; the caller falls back to a plain
    crossfade if any step returns null or rejects.
+
+   `CurlOptions` lets a caller point the two rasterises somewhere other than
+   the room shell — the entrance cover uses it to peel the cover away over
+   the foyer, and to start the floor's capture the moment the turn begins
+   instead of after it.
    --------------------------------------------------------------------------- */
 
 export { beginWarmCapture, invalidateWarmCapture, warmCaptureFonts };
+export type { CaptureOptions };
+
+export type CurlOptions = {
+  /** Element rasterised as the leaving sheet; defaults to `.shell`. */
+  outgoing?: CaptureOptions;
+  /** Element rasterised as the arriving floor; defaults to `.shell` at the
+      moment `captureIncoming()` runs. Providing it starts the capture now. */
+  incoming?: CaptureOptions;
+  /** An arrival rasterise already under way, started by the caller. */
+  incomingPromise?: Promise<HTMLCanvasElement | null>;
+};
 
 export type CurlSession = {
   mount(): void;
@@ -41,15 +58,28 @@ export type CurlSession = {
   destroy(): void;
 };
 
-export async function prepareCurl(dir: 1 | -1): Promise<CurlSession | null> {
+export async function prepareCurl(
+  dir: 1 | -1,
+  options: CurlOptions = {},
+): Promise<CurlSession | null> {
   if (typeof document === 'undefined') return null;
+
+  /* Started before the outgoing rasterise so a caller-supplied floor runs
+     alongside it rather than after it. Only prepared when the caller named
+     one — a room turn's floor does not exist until the URL has moved. */
+  const pendingIncoming: Promise<HTMLCanvasElement | null> | null = options.incomingPromise
+    ? options.incomingPromise
+    : options.incoming
+      ? captureShell(options.incoming).catch(() => null)
+      : null;
 
   let outgoing: HTMLCanvasElement | null = null;
   try {
     /* Prefer the bitmap the gesture warmed on pointerdown — the common
-       path for finger turns — and only rasterise live when missing. */
-    outgoing = await takeWarmCapture();
-    if (!outgoing) outgoing = await captureShell();
+       path for finger turns — and only rasterise live when missing. A
+       caller-supplied sheet is never a warm `.shell` capture. */
+    outgoing = options.outgoing ? null : await takeWarmCapture();
+    if (!outgoing) outgoing = await captureShell(options.outgoing);
   } catch {
     return null;
   }
@@ -99,8 +129,8 @@ export async function prepareCurl(dir: 1 | -1): Promise<CurlSession | null> {
     async captureIncoming() {
       if (aborted) return false;
       try {
-        const incoming = await captureShell();
-        if (aborted) return false;
+        const incoming = pendingIncoming ? await pendingIncoming : await captureShell();
+        if (!incoming || aborted) return false;
         renderer?.setIncoming(incoming);
         /* Repaint at the finger's current progress — never snap to 0.
            Resetting here made the sheet jump flat the moment the floor

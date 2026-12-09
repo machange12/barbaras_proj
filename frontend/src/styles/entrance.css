@@ -1,9 +1,16 @@
 /* =============================================================================
    Entrance — a full-viewport antique-ivory cover: pink BARBIE, the subtitle
    beneath it, gold ornamental borders and book-board detailing, one ENTER.
-   Sequence: idle → opening (the board swings open from the left spine,
-   revealing the foyer already mounted underneath) → done → removed.
+   Sequence: idle → curling (the cover is rasterised as the leaving sheet and
+   peeled away over the foyer) or opening (the board swings open from the
+   left spine) → done → removed.
    ============================================================================= */
+
+/* The shell under the cover: mounted from the first frame so the curl has a
+   real floor to reveal, held inert until the reader enters. */
+.gate__shell {
+  height: 100%;
+}
 
 .entrance {
   position: fixed;
@@ -91,6 +98,13 @@
 
 .entrance[data-stage='done'] .entrance__leaf {
   visibility: hidden;
+}
+
+/* The page-curl is running: the canvas carries an identical picture of the
+   cover, so the live one steps aside and stops taking the pointer. */
+.entrance[data-stage='curling'],
+.entrance[data-stage='curling'] .entrance__leaf {
+  pointer-events: none;
 }
 
 .entrance[data-motion='reduced'] {

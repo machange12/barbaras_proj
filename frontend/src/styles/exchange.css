@@ -64,30 +64,6 @@
   border-top: 1px solid var(--room-line);
 }
 
-.exchange-rules {
-  display: grid;
-  gap: 0.7rem;
-  margin: 0;
-  padding-left: 1.2rem;
-  max-width: var(--measure-wide);
-  color: var(--room-fg-muted);
-  font-family: var(--font-body);
-  font-size: 1rem;
-  line-height: 1.6;
-}
-
-.exchange-rules strong {
-  color: var(--room-fg);
-}
-
-.exchange-links {
-  display: grid;
-  gap: 0.35rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 /* --- notices --------------------------------------------------------------- */
 
 .notice {
@@ -353,69 +329,6 @@
   font-family: var(--font-body);
   font-size: 1rem;
   line-height: 1.65;
-}
-
-/* --- the Question Room ----------------------------------------------------- */
-
-.question-list {
-  display: grid;
-  gap: clamp(1rem, 2.6vh, 1.75rem);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.question-card {
-  display: grid;
-  gap: 0.45rem;
-  padding: clamp(0.9rem, 2.4vh, 1.4rem) 0;
-  border-top: 1px solid var(--room-line);
-}
-
-.question-card:last-child {
-  border-bottom: 1px solid var(--room-line);
-}
-
-.question-card__meta {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--room-faint);
-}
-
-.question-card__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.15rem, 2.4vw, 1.5rem);
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.question-card__title a {
-  color: var(--room-fg);
-  text-decoration: none;
-}
-
-.question-card__title a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.question-card__summary {
-  margin: 0;
-  max-width: var(--measure);
-  color: var(--room-fg-muted);
-  font-family: var(--font-body);
-  font-size: 0.98rem;
-  line-height: 1.6;
-}
-
-.question-card__actions {
-  display: flex;
-  gap: 1.25rem;
-  margin-top: 0.35rem;
 }
 
 /* --- the moderation console (outside the book) ----------------------------- */

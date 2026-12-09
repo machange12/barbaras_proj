@@ -149,7 +149,7 @@ export function getAdjacentEntries(
   };
 }
 
-/** Published questions, newest first — the Question Room. */
+/** Published questions, newest first. */
 export function getQuestions(
   source: readonly ArchiveItem[] = allItems,
 ): ArchiveItem[] {

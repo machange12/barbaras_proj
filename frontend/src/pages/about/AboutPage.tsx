@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { Reveal } from '../../components/ui/Reveal';
 import { site } from '../../content';
 import { getRoom, publicRooms } from '../../content/rooms';
 
@@ -16,18 +15,7 @@ export function AboutPage() {
       />
       <div className="room__scroll">
         <div className="room__inner">
-          <nav aria-label="Breadcrumb" className="meta text-ink/75">
-            <Link className="transition-colors hover:text-pink" to="/">
-              Foyer
-            </Link>
-            <span aria-hidden="true" className="px-3">
-              ·
-            </span>
-            <span>About</span>
-          </nav>
-
-          <p className="kicker mt-8">About the archive</p>
-          <h1 className="room__title mt-5">{site.subtitle}</h1>
+          <h1 className="room__title">About the archive</h1>
 
           <div className="room__lede room__lede--wide mt-8">
             <p>
@@ -41,24 +29,6 @@ export function AboutPage() {
               written.
             </p>
           </div>
-
-          <hr className="room__rule" />
-
-          <section>
-            <p className="kicker">The author</p>
-            <Reveal className="room__placeholder mt-6">
-              <span aria-hidden="true" className="font-display text-2xl text-gold-dim">
-                ✦
-              </span>
-              <h2 className="room__section-title mt-3">
-                A biographical note will appear here.
-              </h2>
-              <p className="text-base leading-relaxed text-ink/80">
-                This space is reserved for the author's own account of their work and
-                intellectual life. No biography has been invented for it.
-              </p>
-            </Reveal>
-          </section>
 
           <hr className="room__rule" />
 
@@ -83,30 +53,29 @@ export function AboutPage() {
 
           <hr className="room__rule" />
 
-          <section className="grid gap-10 sm:grid-cols-2">
-            <div>
-              <p className="kicker">Colophon</p>
-              <h2 className="room__section-title mt-3">Typography & design</h2>
-              <p className="mt-4 max-w-md text-base leading-relaxed text-ink/80">
-                Set in Playfair Display and EB Garamond. Designed as a quiet,
-                book-like archive: antique ivory, burgundy, gold, and a
-                saturated pink.
-              </p>
-            </div>
-            <div>
-              <p className="kicker">Correspondence</p>
-              <h2 className="room__section-title mt-3">Write to the archive</h2>
-              <p className="mt-4 max-w-md text-base leading-relaxed text-ink/80">
-                For correspondence, write to{' '}
-                <a
-                  className="break-all text-burgundy underline decoration-burgundy/40 underline-offset-4 transition-colors hover:text-ink"
-                  href={`mailto:${site.contactEmail}`}
-                >
-                  {site.contactEmail}
-                </a>
-                .
-              </p>
-            </div>
+          <section>
+            <p className="kicker">Correspondence</p>
+            <h2 className="room__section-title mt-3">Write to the Author</h2>
+            <p className="mt-4 max-w-md text-base leading-relaxed text-ink/80">
+              For letters, questions and proposals, write to{' '}
+              <a
+                className="break-all text-burgundy underline decoration-burgundy/40 underline-offset-4 transition-colors hover:text-ink"
+                href={`mailto:${site.contactEmail}`}
+              >
+                {site.contactEmail}
+              </a>
+              .
+            </p>
+            <p className="mt-4">
+              <a
+                className="room__turn"
+                href={`mailto:${site.contactEmail}?subject=${encodeURIComponent(
+                  'A letter to the author',
+                )}`}
+              >
+                Write to the Author
+              </a>
+            </p>
           </section>
         </div>
       </div>

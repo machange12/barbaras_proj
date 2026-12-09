@@ -1,11 +1,10 @@
 import { FeatureRoom } from '../room/RoomScaffold';
-import { ExchangeNav } from './ExchangeNav';
 
 /**
- * The route element The Exchange loads on demand: the room frame plus the nav
- * strip that switches between its screens. The screens themselves are child
- * routes, so the frame renders them through its own `<Outlet />`.
+ * Collaborations' route element: the room frame around a single page. The
+ * screens are gone — what remains is the list of published work, the request
+ * form, and the private letter on its own route.
  */
 export default function ExchangeRoute() {
-  return <FeatureRoom nav={<ExchangeNav />} roomId="exchange" />;
+  return <FeatureRoom roomId="exchange" />;
 }

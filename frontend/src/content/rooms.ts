@@ -96,8 +96,6 @@ function waiting(title: string): { emptyTitle: string; emptyMessage: string } {
   };
 }
 
-const TO_SUPPLY = 'Description to be supplied by the author.';
-
 export const rooms: readonly Room[] = [
   {
     id: 'foyer',
@@ -123,7 +121,7 @@ export const rooms: readonly Room[] = [
     index: 1,
     navLabel: 'Articles',
     title: 'Articles',
-    kicker: '01 · Articles',
+    kicker: 'Articles',
     description:
       'Longer arguments and close readings: philosophical essays, analytical writing and criticism, kept for slow attention.',
     accent: '#6b1f33',
@@ -140,8 +138,8 @@ export const rooms: readonly Room[] = [
     index: 2,
     navLabel: 'The Study of Self',
     title: 'The Study of Self',
-    kicker: '02 · The Study of Self',
-    description: TO_SUPPLY,
+    kicker: 'The Study of Self',
+    description: 'Essays and notes on the study of the self.',
     accent: '#6b1f33',
     ornament: 'lamplight',
     render: 'list',
@@ -155,8 +153,8 @@ export const rooms: readonly Room[] = [
     index: 3,
     navLabel: 'The Discipline of the Body',
     title: 'The Discipline of the Body',
-    kicker: '03 · The Discipline of the Body',
-    description: TO_SUPPLY,
+    kicker: 'The Discipline of the Body',
+    description: 'Essays and notes on the discipline of the body.',
     accent: '#7d5f2c',
     ornament: 'window',
     render: 'list',
@@ -170,7 +168,7 @@ export const rooms: readonly Room[] = [
     index: 4,
     navLabel: 'Creative Writing',
     title: 'Creative Writing',
-    kicker: '04 · Creative Writing',
+    kicker: 'Creative Writing',
     description:
       'Stories, imaginative writing, and experiments in form, kept alongside the articles.',
     accent: '#d1146f',
@@ -187,7 +185,7 @@ export const rooms: readonly Room[] = [
     index: 5,
     navLabel: 'Notes',
     title: 'Notes',
-    kicker: '05 · Notes',
+    kicker: 'Notes',
     description:
       'Short observations, fragments, and working thoughts: the smaller records that gather around a larger argument.',
     accent: '#d1146f',
@@ -204,7 +202,7 @@ export const rooms: readonly Room[] = [
     index: 6,
     navLabel: 'Book Collections',
     title: 'Book Collections',
-    kicker: '06 · Book Collections',
+    kicker: 'Book Collections',
     description:
       'Reading records and book notes: what certain books made thinkable, questionable, or newly difficult.',
     accent: '#7d5f2c',
@@ -239,7 +237,7 @@ export const rooms: readonly Room[] = [
     index: 8,
     navLabel: 'Intellectual Genealogy',
     title: 'Intellectual Genealogy',
-    kicker: '07 · Intellectual Genealogy',
+    kicker: 'Intellectual Genealogy',
     description:
       'How ideas are related: thinkers, books, concepts and this archive’s own writing, drawn from one relationship record.',
     accent: '#6b1f33',
@@ -255,7 +253,7 @@ export const rooms: readonly Room[] = [
     index: 9,
     navLabel: 'The Red Thread',
     title: 'The Red Thread',
-    kicker: '08 · The Red Thread',
+    kicker: 'The Red Thread',
     description:
       'The visible line between related works and concepts — the same relationship data, drawn.',
     accent: '#d1146f',
@@ -271,15 +269,16 @@ export const rooms: readonly Room[] = [
     index: 10,
     navLabel: 'Collaborations',
     title: 'Collaborations',
-    kicker: '09 · Collaborations',
+    kicker: 'Collaborations',
     description:
-      'Jointly authored work: responses, interpretations, counterarguments, the Question Room and private correspondence. Nothing is published until it is approved.',
+      'Published responses and counterarguments written from the foot of the archive, and a way to propose something new.',
     accent: '#6b1f33',
     ornament: 'paper',
     render: 'exchange',
     contentTypes: ['question'],
-    emptyTitle: 'No questions yet.',
-    emptyMessage: 'No questions yet.',
+    emptyTitle: 'Nothing published together yet.',
+    emptyMessage:
+      'Responses sent from the foot of a piece are held until they are approved. When any are published, they will be listed here.',
   },
   {
     id: 'private-study',
@@ -288,7 +287,7 @@ export const rooms: readonly Room[] = [
     index: 11,
     navLabel: "Members' Library",
     title: "Members' Library",
-    kicker: "10 · Members' Library",
+    kicker: "Members' Library",
     description:
       'Exclusive articles, private reflections, and reading materials for members, kept apart from the public rooms.',
     accent: '#d1146f',
@@ -305,7 +304,7 @@ export const rooms: readonly Room[] = [
     index: 12,
     navLabel: 'Index',
     title: 'Index',
-    kicker: '11 · Index',
+    kicker: 'Index',
     description: 'Every concept and theme in the archive, searchable, with what connects to it.',
     accent: '#7d5f2c',
     ornament: 'ledger',
@@ -321,14 +320,13 @@ export const rooms: readonly Room[] = [
     navLabel: 'About',
     title: 'About',
     kicker: 'About the archive',
-    description:
-      'What this archive is for, and the biographical note the author supplies.',
+    description: 'What this archive is for, and how to write to its author.',
     accent: '#7d5f2c',
     ornament: 'lamplight',
     render: 'about',
     contentTypes: [],
-    emptyTitle: 'A biographical note will appear here.',
-    emptyMessage: 'A biographical note will appear here.',
+    emptyTitle: 'About the archive.',
+    emptyMessage: 'About the archive.',
   },
   {
     id: 'unfinished',

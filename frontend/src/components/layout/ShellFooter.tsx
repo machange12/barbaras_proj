@@ -11,8 +11,8 @@ function replayEntrance() {
 }
 
 /**
- * Compact colophon strip: the entrance replay and the copyright line.
- * Correspondence lives only on the About page.
+ * Compact colophon strip: the entrance replay, the way to write to the
+ * author, and the copyright line.
  */
 export function ShellFooter() {
   const year = new Date().getFullYear();
@@ -28,11 +28,11 @@ export function ShellFooter() {
         Enter again
       </button>
 
+      <a href={`mailto:${site.contactEmail}`}>Write to the Author</a>
+
       <span className="shell__footer-spacer" />
 
-      <span className="shell__footer-note">
-        Set in Playfair Display and EB Garamond · © {year} {site.masthead}
-      </span>
+      <span className="shell__footer-note">© {year} {site.masthead}</span>
     </footer>
   );
 }

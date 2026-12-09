@@ -219,21 +219,24 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 
 - [ ] Cover appears once per session: ivory board, pink BARBIE, italic
   subtitle *The Mysteries of a Philosopher*, gold frames/corners/spine, one
-  **Enter** control; Enter swings the board open from the left spine over
-  the already-mounted foyer (no separate fade stage)
-- [ ] **Escape** enters immediately; the skip control runs the fast open
-  (520 ms) instead of a separate fade
+  **Enter** control; Enter peels the cover away with the WebGL page curl
+  over the already-mounted foyer (canvas carries an identical picture; the
+  live cover steps aside)
+- [ ] **Escape** enters immediately; reduced motion / no WebGL falls back to
+  the book board (280 ms / 520 ms fast open) instead of the sheet
 - [ ] Focus is trapped on **Enter** while open, handed to `#main-content` after
 - [ ] Footer **Enter again** replays in place and re-sets `barbie:entered`
-- [ ] Reduced motion: short 280 ms board open (or crossfade path) instead of
-  the WebGL sheet; skip still works
+- [ ] A failed capture never traps the reader (board path runs; shell stays
+  `inert` only until Enter)
 
 ### Shell and navigation
 
-- [ ] Room chrome shows brand only (no room title); Index / theme / motion
-  controls present; index overlay opens with `aria-modal`, marks
+- [ ] Room chrome shows brand + italic subtitle (subtitle hidden under
+  780 px); Index in the nav cluster; Motion then Dark/Light in the actions
+  cluster; index overlay opens with `aria-modal`, marks
   `aria-current`, closes on Escape and on navigation, lists the twelve public
   rooms (no Foyer, no Collections)
+- [ ] Footer: **Enter again**, **Write to the Author** (mailto), copyright line
 - [ ] Dark mode: chrome toggle writes `html[data-theme='dark']` and
   `barbie:theme`, survives reload, `theme-color` follows; OS preference
   applies until you choose
@@ -263,7 +266,10 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 - [ ] Reduced motion (or no WebGL): short crossfade leaf instead of the sheet
 - [ ] Each arrival updates `document.title` and the polite live region —
   bare room titles (no `— BARBIE` suffix); `/collaborations/questions`,
-  `/collaborations/respond/…` and a missing slug stay correct
+  `/collaborations/counterarguments` and `/collaborations/respond/…` redirect
+  to `/collaborations`, and a missing slug stays correct
+- [ ] Rooms print one title (no breadcrumb; kicker only when it adds
+  something beyond the title)
 - [ ] No horizontal overflow on any of the fifteen rooms
 
 ### Reading view
@@ -276,8 +282,8 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 - [ ] **Connected to this piece** lists the item's neighbours, each linking to
   its reading view or Index anchor
 - [ ] **Responses** block shows the "not connected" notice when the API is down
-- [ ] **Feedback** (published pieces only) opens the response form in place;
-  drafts carry no feedback form (correspondence is on About only)
+- [ ] **Respond to this piece** (published pieces only) expands the form under
+  Responses; **Hide the form** collapses it; drafts carry no form
 
 ### Relationship features
 
@@ -311,15 +317,22 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
   control a real note; the note sits in the margin on wide viewports and
   inline below 1100 px; reduced motion does not affect it
 
-### The Exchange
+### The Exchange (Collaborations)
 
-- [ ] **API down:** every form is disabled with the explicit "not connected"
-  notice; the Counterargument Archive shows the warning, not an empty list;
-  the moderation console refuses to show a fake empty queue
+- [ ] Room is one page: **Existing collaborations** (or its notice / empty
+  state), **Request a collaboration** (mailto form with validation), **Or
+  write privately** → `/collaborations/correspondence`
+- [ ] Old screens redirect: `questions`, `counterarguments`, `respond/…` →
+  `/collaborations` (replace, no history trap)
+- [ ] **API down:** every form keeps its fields and says so in one line,
+  falling back to a letter in the reader's mail app; the Collaborations list
+  shows the notice, not an empty list; the moderation console refuses to show
+  a fake empty queue
 - [ ] **API up:** submit → `pending`; nothing appears publicly
 - [ ] Consent unchecked → client-side error, no request sent
-- [ ] After approve + publish, the response appears under the piece, without a
-  name unless `nameConsent` was given
+- [ ] After approve + publish, the response appears under the piece **and**
+  grouped by target on Collaborations, without a name unless `nameConsent`
+  was given
 - [ ] Correspondence never appears in any public list
 - [ ] Admin: bad password rejected, queue lists status counts, each status
   offers only its legal moves, publish is refused without consent
@@ -337,8 +350,11 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 ### Content
 
 - [ ] Each empty room shows its labelled empty state; no piece counts printed
+- [ ] Empty Red Thread carries the drifting strand ornament; empty Genealogy
+  shows its empty state (no tree with nothing to draw)
 - [ ] With fixtures in place: featured card, recent list, date-descending order,
-  computed reading time, Markdown rendering, prev/next adjacency
+  computed reading time, Markdown rendering, prev/next adjacency,
+  `ResponseComposer` expands under Responses, GenealogyTree draws branches
 - [ ] `npm run new-entry -- <room> "Title"` writes a draft stub with a TODO
   marker, regenerates `titles.ts` in the same run, and refuses a duplicate id
   or unknown room with exit 1 (`--dry-run` changes nothing)
@@ -369,7 +385,8 @@ npm run preview                              # terminal 2
 - [ ] Publish correspondence → `400 "Correspondence is never published."`
 - [ ] Sixth submission inside the window → `429`
 - [ ] Restart without `EXCHANGE_ADMIN_PASSWORD` → login and queue answer `503`
-- [ ] Stop the API → the SPA's forms switch to the "not connected" state
+- [ ] Stop the API → the SPA's forms stay enabled, switch to the mailto
+  "not connected" line, and **Open a letter** hands the note to the mail app
 
 ---
 

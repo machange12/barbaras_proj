@@ -47,8 +47,7 @@ export function PublishedResponses({ targetId }: { targetId: string }) {
   if (status === 'unavailable') {
     return (
       <p className="notice notice--warn">
-        Responses are not connected in this deployment: no storage endpoint
-        answered, so nothing can be listed here.
+        Published responses cannot be listed right now.
       </p>
     );
   }

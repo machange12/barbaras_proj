@@ -44,7 +44,7 @@ export function FoyerPage() {
           <header>
             <h1 className="room__title room__title--masthead">{site.masthead}</h1>
             <p className="foyer__subtitle mt-4">{site.subtitle}</p>
-            <p className="kicker mt-5">{site.tagline}</p>
+            <p className="foyer__tagline mt-4">{site.tagline}</p>
           </header>
 
           <hr className="room__rule" />

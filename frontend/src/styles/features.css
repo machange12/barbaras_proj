@@ -89,6 +89,37 @@
   font-weight: 600;
 }
 
+/* --- Intellectual Genealogy — the branching lineage drawing ----------------
+   Gold and neutral ink only: influence is drawn in the archive's detailing
+   colours, never in the Red Thread's crimson. */
+
+.genealogy-tree .graph__edges path {
+  stroke: color-mix(in srgb, var(--c-gold) 55%, transparent);
+  stroke-width: 1;
+}
+
+.genealogy-tree .graph__edges path.is-active {
+  stroke: color-mix(in srgb, var(--c-gold) 90%, var(--room-fg));
+}
+
+.genealogy-tree .graph__node--concept rect {
+  fill: color-mix(in srgb, var(--c-gold) 15%, var(--room-bg));
+  stroke: color-mix(in srgb, var(--c-gold) 60%, transparent);
+}
+
+.genealogy-tree .graph__node--item rect {
+  fill: color-mix(in srgb, var(--room-fg) 5%, var(--room-bg));
+  stroke: color-mix(in srgb, var(--room-fg) 26%, transparent);
+}
+
+.genealogy-tree .graph__node text {
+  font-size: 12.5px;
+}
+
+.genealogy-tree .graph__node--concept text {
+  font-weight: 600;
+}
+
 /* --- concept groups (Genealogy + Index) ----------------------------------- */
 
 .concept-groups {
@@ -359,6 +390,55 @@
 }
 
 /* --- The Red Thread -------------------------------------------------------- */
+
+/* The empty room: one loose strand drifting where no thread has been drawn.
+   Purely decorative — the page's meaning stays in the words around it. */
+.thread-ornament {
+  position: relative;
+  width: 100%;
+  margin-top: clamp(0.5rem, 2vh, 1.75rem);
+  padding: clamp(1rem, 4vh, 2.5rem) 0;
+  border-top: 1px solid color-mix(in srgb, var(--c-crimson) 18%, transparent);
+}
+
+.thread-ornament__svg {
+  display: block;
+  width: 100%;
+  height: clamp(6rem, 16vh, 11rem);
+  overflow: visible;
+}
+
+.thread-ornament__strand {
+  stroke: color-mix(in srgb, var(--room-accent) 88%, var(--room-fg));
+}
+
+.thread-ornament__strand--far {
+  stroke: color-mix(in srgb, var(--room-accent) 45%, transparent);
+}
+
+.thread-ornament__drift {
+  transform-origin: 50% 50%;
+  animation: thread-drift 15s ease-in-out infinite alternate;
+}
+
+.thread-ornament[data-motion='reduced'] .thread-ornament__drift {
+  animation: none;
+}
+
+@keyframes thread-drift {
+  from {
+    transform: translate3d(-1.4%, -2.5%, 0) rotate(-0.7deg);
+  }
+  to {
+    transform: translate3d(1.4%, 2.5%, 0) rotate(0.7deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread-ornament__drift {
+    animation: none;
+  }
+}
 
 .thread-list {
   display: grid;
