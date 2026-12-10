@@ -6,9 +6,11 @@ import { getRoom, pathForSlug } from '../../content/rooms';
 import { getUnfinishedItems } from '../../content';
 import { formatDate } from '../../lib/format';
 import {
-  isOwnerPassphraseConfigured,
+  isOwnerCredentialConfigured,
+  isOwnerLoginConfigured,
   isOwnerUnlocked,
   lockOwner,
+  loginOwner,
   unlockOwner,
 } from '../../lib/owner';
 import { RoomScaffold } from '../room/RoomScaffold';
@@ -16,19 +18,26 @@ import { RoomScaffold } from '../room/RoomScaffold';
 const room = getRoom('unfinished');
 
 /**
- * The passphrase on the door. The archive itself ships in the bundle (see
- * `lib/owner.ts`), so this is a latch: it keeps drafts out of ordinary
+ * The passphrase / login on the door. The archive itself ships in the bundle
+ * (see `lib/owner.ts`), so this is a latch: it keeps drafts out of ordinary
  * navigation and out of casual deep links, and it opens for this tab only.
- * With no `VITE_OWNER_PASSPHRASE` in the build the gate fails closed.
+ * Prefers the owner's email + password when the build has them; falls back
+ * to the gate passphrase. With neither configured the gate fails closed.
  */
 function OwnerGate({ onUnlock }: { onUnlock: () => void }) {
-  const configured = isOwnerPassphraseConfigured();
-  const [guess, setGuess] = useState('');
+  const configuredLogin = isOwnerLoginConfigured();
+  const configured = isOwnerCredentialConfigured();
+  const [email, setEmail] = useState('');
+  const [passphrase, setPassphrase] = useState('');
+  const [password, setPassword] = useState('');
   const [wrong, setWrong] = useState(false);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (unlockOwner(guess)) {
+    const ok = configuredLogin
+      ? loginOwner(email, password)
+      : unlockOwner(passphrase);
+    if (ok) {
       setWrong(false);
       onUnlock();
       return;
@@ -38,39 +47,76 @@ function OwnerGate({ onUnlock }: { onUnlock: () => void }) {
 
   return (
     <form className="form" onSubmit={submit}>
-      <p className="form__target">Owner only · passphrase required</p>
+      <p className="form__target">Owner only · private login</p>
       <p className="room__lede">
         This room holds the drafts and unfinished work. It stays out of the
-        book's navigation until the passphrase is given.
+        book's navigation until the owner signs in.
       </p>
       {configured ? (
-        <div className="form__field">
-          <label className="form__label" htmlFor="owner-passphrase">
-            Passphrase
-          </label>
-          <input
-            autoComplete="current-password"
-            className="form__input"
-            id="owner-passphrase"
-            onChange={(event) => {
-              setGuess(event.target.value);
-              setWrong(false);
-            }}
-            type="password"
-            value={guess}
-          />
-          {wrong ? (
-            <p className="form__error" role="alert">
-              That passphrase does not open the archive.
-            </p>
-          ) : null}
-        </div>
+        configuredLogin ? (
+          <>
+            <div className="form__field">
+              <label className="form__label" htmlFor="owner-email">
+                Email
+              </label>
+              <input
+                autoComplete="username"
+                className="form__input"
+                id="owner-email"
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setWrong(false);
+                }}
+                type="email"
+                value={email}
+              />
+            </div>
+            <div className="form__field">
+              <label className="form__label" htmlFor="owner-password">
+                Password
+              </label>
+              <input
+                autoComplete="current-password"
+                className="form__input"
+                id="owner-password"
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setWrong(false);
+                }}
+                type="password"
+                value={password}
+              />
+            </div>
+          </>
+        ) : (
+          <div className="form__field">
+            <label className="form__label" htmlFor="owner-passphrase">
+              Passphrase
+            </label>
+            <input
+              autoComplete="current-password"
+              className="form__input"
+              id="owner-passphrase"
+              onChange={(event) => {
+                setPassphrase(event.target.value);
+                setWrong(false);
+              }}
+              type="password"
+              value={passphrase}
+            />
+          </div>
+        )
       ) : (
         <p className="form__error" role="status">
-          This build has no owner passphrase configured. Set VITE_OWNER_PASSPHRASE
-          before building.
+          This build has no owner credentials configured. Set VITE_OWNER_EMAIL
+          and VITE_OWNER_PASSWORD (or VITE_OWNER_PASSPHRASE) before building.
         </p>
       )}
+      {wrong ? (
+        <p className="form__error" role="alert">
+          Those details do not open the archive.
+        </p>
+      ) : null}
       <div className="form__actions">
         <button className="form__submit" disabled={!configured} type="submit">
           Open the archive
@@ -83,8 +129,8 @@ function OwnerGate({ onUnlock }: { onUnlock: () => void }) {
 /**
  * The Unfinished Archive — drafts and works in progress, kept as they are.
  * Anything with `status: draft` appears here wherever else it is catalogued,
- * which is the one place a draft can be read, and only once the owner's
- * passphrase gate has been opened in this tab.
+ * which is the one place a draft can be read, and only once the owner has
+ * signed in during this tab.
  */
 export function UnfinishedArchivePage() {
   const [unlocked, setUnlocked] = useState(() => isOwnerUnlocked());

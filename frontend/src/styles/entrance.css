@@ -1,9 +1,10 @@
 /* =============================================================================
    Entrance — a full-viewport antique-ivory cover: pink BARBIE, the subtitle
-   beneath it, gold ornamental borders and book-board detailing, one ENTER.
-   Sequence: idle → curling (the cover is rasterised as the leaving sheet and
-   peeled away over the foyer) or opening (the board swings open from the
-   left spine) → done → removed.
+   beneath it, gold ornamental borders and book-board detailing, and ONE
+   luminous golden star (the only invitation to enter).
+   Sequence: idle → the star crosses the name, sparkles, travels to the
+   page-flip corner → curling (cover rasterised as the leaving sheet) or
+   opening (board swings from the left spine) → done → removed.
    ============================================================================= */
 
 /* The shell under the cover: mounted from the first frame so the curl has a
@@ -268,40 +269,126 @@
   animation: none;
 }
 
-/* --- the one control ------------------------------------------------------ */
+/* --- the golden star (the one control) ------------------------------------ */
 
-.entrance__enter {
-  min-height: var(--tap);
-  padding: 0.85rem 2.4rem;
-  border: 1px solid var(--c-wine);
-  border-radius: 2px;
+.entrance__star {
+  position: absolute;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
   background: transparent;
-  color: var(--c-wine);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.34em;
-  text-indent: 0.34em;
-  text-transform: uppercase;
+  color: #d4a84b;
   cursor: pointer;
-  transition:
-    background-color var(--dur-fast) var(--ease-ui),
-    color var(--dur-fast) var(--ease-ui),
-    border-color var(--dur-fast) var(--ease-ui);
+  opacity: 0;
+  /* Luminous gold: core glow + softer halo. */
+  filter:
+    drop-shadow(0 0 4px rgba(232, 196, 100, 0.95))
+    drop-shadow(0 0 12px rgba(212, 168, 75, 0.55))
+    drop-shadow(0 0 22px rgba(212, 168, 75, 0.28));
+  transition: opacity 180ms var(--ease-ui);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
-.entrance__enter:hover {
-  background: var(--c-wine);
-  color: var(--c-ivory);
+.entrance__star:disabled {
+  cursor: default;
+  pointer-events: none;
 }
 
-.entrance__enter:focus-visible {
+.entrance__star:focus-visible {
   outline: 2px solid var(--c-dusty-rose);
-  outline-offset: 3px;
+  outline-offset: 4px;
 }
 
-.entrance__enter:active {
-  background: color-mix(in srgb, var(--c-wine) 88%, #000);
-  color: var(--c-ivory);
+.entrance__star-glyph {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+/* Journey phases keep the star visible once it has left the wordmark. */
+.entrance[data-star-phase='cross'] .entrance__star,
+.entrance[data-star-phase='sparkle'] .entrance__star,
+.entrance[data-star-phase='travel'] .entrance__star,
+.entrance[data-star-phase='jump'] .entrance__star,
+.entrance[data-star-phase='rest'] .entrance__star {
+  opacity: 1;
+}
+
+/* Sparkle briefly at the E of BARBIE. */
+.entrance[data-star-phase='sparkle'] .entrance__star-glyph {
+  animation: star-sparkle var(--sparkle-ms, 560ms) var(--ease-ui) both;
+}
+
+@keyframes star-sparkle {
+  0% {
+    transform: scale(1) rotate(0deg);
+    filter: brightness(1);
+  }
+  40% {
+    transform: scale(1.45) rotate(18deg);
+    filter: brightness(1.35);
+  }
+  70% {
+    transform: scale(0.92) rotate(-6deg);
+    filter: brightness(1.1);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    filter: brightness(1);
+  }
+}
+
+/* Settled at the page-flip corner: gentle blink is the invitation. */
+.entrance[data-star-phase='rest'] .entrance__star {
+  animation: star-blink 2.6s ease-in-out infinite;
+}
+
+.entrance[data-star-phase='rest'] .entrance__star:hover,
+.entrance[data-star-phase='rest'] .entrance__star:focus-visible {
+  animation-play-state: paused;
+  color: #f0d080;
+}
+
+@keyframes star-blink {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+/* Reduced motion: the star is simply there — no journey, no blink. */
+.entrance[data-motion='reduced'] .entrance__star {
+  animation: none;
+}
+
+.entrance[data-motion='reduced'][data-star-phase='rest'] .entrance__star {
+  opacity: 1;
+}
+
+.entrance[data-motion='reduced'] .entrance__star-glyph {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entrance[data-star-phase='rest'] .entrance__star,
+  .entrance[data-star-phase='sparkle'] .entrance__star-glyph {
+    animation: none;
+  }
+
+  .entrance[data-star-phase='rest'] .entrance__star {
+    opacity: 1;
+  }
 }
 
 @media (max-height: 560px) {
@@ -315,5 +402,15 @@
 
   .entrance__subtitle {
     font-size: clamp(0.8rem, 2.4vh, 1.1rem);
+  }
+
+  .entrance__star {
+    width: 30px;
+    height: 30px;
+  }
+
+  .entrance__star-glyph {
+    width: 18px;
+    height: 18px;
   }
 }

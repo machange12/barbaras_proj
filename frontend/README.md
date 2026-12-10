@@ -16,9 +16,10 @@ cp .env.example .env   # optional — API base + gate passphrases; never commit 
 ```
 
 Build-time variables (see `.env.example`): `VITE_EXCHANGE_API_BASE` (default
-`/api/exchange`), `VITE_OWNER_PASSPHRASE`, `VITE_MEMBER_PASSPHRASE`. Unset
-passphrases keep the gates locked (fail closed). `EXCHANGE_ADMIN_PASSWORD` is
-for `npm run exchange` only and never enters the bundle.
+`/api/exchange`), `VITE_OWNER_EMAIL` + `VITE_OWNER_PASSWORD` (preferred owner
+login), `VITE_OWNER_PASSPHRASE` (fallback gate phrase), `VITE_MEMBER_PASSPHRASE`.
+Unset credentials keep the gates locked (fail closed). `EXCHANGE_ADMIN_PASSWORD`
+is for `npm run exchange` only and never enters the bundle.
 
 ## Scripts
 

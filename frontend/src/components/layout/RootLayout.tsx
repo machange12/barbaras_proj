@@ -3,6 +3,7 @@ import { useLocation, useOutlet } from 'react-router-dom';
 import { preloadPath } from '../../app/preload';
 import { getRoom, normalizePath, roomKeyForPath } from '../../content/rooms';
 import { useReducedMotionPref } from '../../lib/prefs';
+import { useAuthorView } from '../../lib/ownerSession';
 import { useRouteAnnouncement, useRouteDocumentTitle } from '../../app/useRouteDocumentTitle';
 import { PageTurnStage } from '../pageturn/PageTurnStage';
 import { RoomChrome } from './RoomChrome';
@@ -18,6 +19,7 @@ export function RootLayout() {
   const location = useLocation();
   const outlet = useOutlet();
   const reduced = useReducedMotionPref();
+  const authorView = useAuthorView();
   const [indexOpen, setIndexOpen] = useState(false);
   /* The path whose page is actually on screen. During a page curl the URL
      has already moved while the outgoing sheet is still being captured, so
@@ -26,6 +28,13 @@ export function RootLayout() {
 
   useRouteDocumentTitle();
   const announcement = useRouteAnnouncement();
+
+  /* Author's View is a mode flag on the document — same design either way. */
+  useEffect(() => {
+    const root = document.documentElement;
+    if (authorView) root.setAttribute('data-author-view', 'author');
+    else root.removeAttribute('data-author-view');
+  }, [authorView]);
 
   /* The room a path belongs to — including a reading view inside it, and the
      Exchange's own screens. `getRoomBySegment` alone goes blind one level

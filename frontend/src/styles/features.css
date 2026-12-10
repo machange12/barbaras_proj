@@ -120,6 +120,138 @@
   font-weight: 600;
 }
 
+/* Interactive lineage: hovering or focusing a node lights its branches. */
+.genealogy-tree .graph__node {
+  cursor: pointer;
+}
+
+.genealogy-tree .graph__node.is-active rect,
+.genealogy-tree .graph__node:focus-visible rect {
+  stroke: var(--c-gold);
+  stroke-width: 1.5;
+}
+
+.genealogy-tree .graph__node.is-active text {
+  font-weight: 600;
+}
+
+.genealogy-tree .graph__node:focus {
+  outline: none;
+}
+
+.genealogy-tree .graph__node:focus-visible rect {
+  stroke: var(--c-dusty-rose);
+}
+
+/* --- Red Thread night sky -------------------------------------------------- */
+
+.thread-sky-frame {
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+
+.thread-sky {
+  position: relative;
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--c-crimson) 35%, transparent);
+  border-radius: 2px;
+  overflow: hidden;
+  background: #120a0d;
+}
+
+.thread-sky__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: clamp(12rem, 36vh, 22rem);
+  vertical-align: middle;
+}
+
+/* One crimson thread: draws itself through the stars, then rests with a
+   soft pulse so the constellation feels alive without looping loudly. */
+.thread-sky__thread {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 3px rgba(229, 24, 124, 0.65));
+  animation:
+    thread-draw 3.6s var(--ease-page) 0.35s forwards,
+    thread-breathe 5s ease-in-out 4.2s infinite;
+}
+
+@keyframes thread-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes thread-breathe {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Stars brighten in sequence as the thread reaches them. */
+.thread-sky__star {
+  opacity: 0;
+  animation: star-appear 0.7s ease-out forwards;
+  animation-delay: calc(0.45s + var(--star-i, 0) * 0.12s);
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+.thread-sky__star circle:first-child {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+@keyframes star-appear {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.thread-sky[data-motion='reduced'] .thread-sky__thread,
+.thread-sky[data-motion='reduced'] .thread-sky__star {
+  animation: none;
+}
+
+.thread-sky[data-motion='reduced'] .thread-sky__thread {
+  stroke-dashoffset: 0;
+}
+
+.thread-sky[data-motion='reduced'] .thread-sky__star {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread-sky__thread,
+  .thread-sky__star {
+    animation: none;
+  }
+
+  .thread-sky__thread {
+    stroke-dashoffset: 0;
+  }
+
+  .thread-sky__star {
+    opacity: 1;
+  }
+}
+
 /* --- concept groups (Genealogy + Index) ----------------------------------- */
 
 .concept-groups {

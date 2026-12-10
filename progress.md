@@ -2,7 +2,7 @@
 
 ## Project Transformation: The Reading Salon -> BARBIE
 
-**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Stage 4 (WebGL page curl; sound removed) complete. Stage 5 (light editorial palette, room renames, members gate, per-piece feedback) complete. Stage 6 (build-time title index, entry scaffolder) complete. Stage 7 (finger-driven curl, book-board entrance, dark mode, public book order) complete. Stage 8 (curl entrance, one-page Collaborations, chrome/room thinning, GenealogyTree, mailto fallbacks) complete. Final audit complete (env-only API host and passphrases, navigation verified). **Blocked on the author:** real content, passphrase values, and any production API endpoint.
+**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Stage 4 (WebGL page curl; sound removed) complete. Stage 5 (light editorial palette, room renames, members gate, per-piece feedback) complete. Stage 6 (build-time title index, entry scaffolder) complete. Stage 7 (finger-driven curl, book-board entrance, dark mode, public book order) complete. Stage 8 (curl entrance, one-page Collaborations, chrome/room thinning, GenealogyTree, mailto fallbacks) complete. Stage 9 (entrance star, Red Thread night sky, Genealogy hover/focus, centre-scroll fix, owner email/password + Reader/Author view) complete. Final audit complete (env-only API host and passphrases, navigation verified). Post-Stage-9 verification 2026-12-10: lint / 231 tests / build green. **Blocked on the author:** real content, credential values, and any production API endpoint.
 
 ---
 
@@ -883,6 +883,76 @@
 
 ---
 
+### 2026-12-10 — Post-Stage-8 verification (working tree clean at 3642299)
+
+- [x] `npm run lint` clean, `npm test` **224/224** (12 files; per-file counts
+  re-summed: validate 40, gesture 39, rooms 32, exchangeRules 31, index 18,
+  preload 13, graph 12, catalogue 12, prefs 8, titles 7, exchange-store 7,
+  gates 5), `npm run build` green — entry 331.60 kB / 105.12 kB gz, lazy
+  `curl` 27.13 kB / 10.46 kB gz (matches `docs/BUNDLE_REPORT.md` Stage 8).
+- [x] Route smoke through `vite preview`: **31 paths 200** (canonical rooms,
+  all aliases, Exchange screens + redirects, `/admin/exchange`, reading-view
+  deep links, reserved sheet, 404).
+- [x] Bundle audit: zero `reading-salon` literals anywhere in `dist/`;
+  `api/exchange` only in the lazy `exchangeStatus` / `AdminExchangePage`
+  chunks — never the entry. `index.html` carries `theme-color #f6f0e3` and
+  `color-scheme: light dark`.
+- [x] `docs/TEST_CHECKLIST.md` header corrected **213 → 224** tests (stale
+  since Stages 7b/7d added gesture cases); the gesture section already
+  describes the 7b/7d behaviour.
+- [ ] **Still blocked on author**: real content under `content/entries/`,
+  `VITE_OWNER_PASSPHRASE` / `VITE_MEMBER_PASSPHRASE` (or
+  `VITE_OWNER_EMAIL` / `VITE_OWNER_PASSWORD`), the Collaborations API
+  host decision, and the physical touch/laptop passes in
+  `docs/TEST_CHECKLIST.md` §2.
+
+---
+
+### Stage 9 — Entrance star, night sky, owner view, centre-scroll fix (2026-12-10)
+
+- [x] **Entrance: one golden star** — Enter button removed. Static pink
+  BARBIE (no per-letter animation), subtitle and gold frames kept, centre
+  uncluttered. A single star crosses the wordmark B→E, sparkles at E,
+  travels diagonally to the bottom-right page-flip corner, takes one gentle
+  jump, then rests and blinks as the only invitation. Star tap (and Escape)
+  still trigger the existing WebGL curl; focus stays trapped on the star;
+  reduced motion jumps straight to rest. `data-star-phase` on the cover.
+- [x] **Red Thread night sky** — `ThreadSky` (lazy): deterministic star
+  field from each record id (FNV-1a + golden-angle nudge), decorative dust,
+  **one** crimson polyline that draws itself through the constellation and
+  then breathes gently. Text thread-list remains the accessible content;
+  empty catalogue still uses the drifting strand ornament.
+- [x] **Genealogy interactivity** — hover/focus on a node highlights it and
+  its connected branches/edges (gold, not crimson); nodes are keyboard
+  focusable (`tabIndex`); layout and data unchanged.
+- [x] **Centre scroll fix** — `PageTurnStage` no longer sets
+  `touch-action: none` / `user-select: none`, captures the pointer, or
+  starts warm rasterise on every contact. Centre touch/pen leaves vertical
+  scrolling natural; edge/corner (claimed at touchstart) and mouse take over
+  immediately; horizontal lock upgrades capture + warm + styles. Release /
+  cancel / blur restore the stage styles. Edge claim and warm-on-lock paths
+  preserved.
+- [x] **Owner email + password** — `VITE_OWNER_EMAIL` +
+  `VITE_OWNER_PASSWORD` preferred when both set; passphrase path kept as
+  fallback (`gates.test.ts` passphrase cases still green). Fail-closed
+  notice lists both options. No public registration, no "Author Access"
+  button, no CMS, no new rooms; security latch not rebuilt.
+- [x] **Reader / Author view switch** — unlocked owner sees a chrome
+  control to flip views in-site; same design either way;
+  `html[data-author-view='author']` set while in Author's View; lock
+  resets to Reader. `ownerSession` subscribes to `owner.ts` notifications
+  so login/lock/view flips re-render chrome. Public readers never see the
+  control.
+- [x] **Docs** — `.env.example`, frontend README env list,
+  `docs/TEST_CHECKLIST.md` (231 tests; entrance star, owner login/view,
+  night sky, centre-scroll, Genealogy hover), this file.
+- [x] **Verification**: `npm run lint` clean, `npx tsc -b` clean,
+  `npm test` **231/231**, `npm run build` green (entry 335.97 kB /
+  106.46 kB gz, CSS 105.82 kB / 18.85 kB gz, lazy `ThreadSky` 2.40 kB,
+  `curl` 27.13 kB / 10.46 kB gz).
+
+---
+
 ## Remaining Work
 
 - [ ] **Publish real content.** Every array under `src/content/entries/` is
@@ -890,6 +960,15 @@
   Add only original work — `npm run new-entry -- <room> "Title"` scaffolds a
   draft stub in the right file. `npm test` will catch a dangling `related[]`
   ref or a drifted title index.
+- [ ] **Owner / member credentials.** Set `VITE_OWNER_EMAIL` +
+  `VITE_OWNER_PASSWORD` (preferred) or `VITE_OWNER_PASSPHRASE` in
+  `frontend/.env` at build time, and `VITE_MEMBER_PASSPHRASE` for the
+  Members' Library. Unset, those gates stay locked (fail closed).
+- [ ] **Owner / member credentials.** Set `VITE_OWNER_EMAIL` +
+  `VITE_OWNER_PASSWORD` (preferred owner login) and/or
+  `VITE_OWNER_PASSPHRASE` / `VITE_MEMBER_PASSPHRASE` in `frontend/.env` at
+  build time. Unset, the gates stay locked (fail closed). These are
+  static-site latches inlined into the bundle — not server auth.
 - [ ] **Collaborations (The Exchange) has no host.** `render.yaml` and
   `vercel.json` deploy the site statically, so `npm run exchange` only runs
   on a machine that has it. Decide whether to host the API somewhere, or
@@ -923,9 +1002,12 @@ for the author's own words or secrets.
 
 ### Credentials & configuration (not in the repo)
 
-- [ ] **`VITE_OWNER_PASSPHRASE`** — set in `frontend/.env` at build time
-  (`VITE_OWNER_PASSPHRASE=…`). Unset, `/unfinished` stays locked.
-- [ ] **`VITE_MEMBER_PASSPHRASE`** — same, for `/members-library`.
+- [ ] **`VITE_OWNER_EMAIL` + `VITE_OWNER_PASSWORD`** — preferred owner login
+  for `/unfinished` (set both in `frontend/.env` at build time). Unset, the
+  gate falls back to the passphrase, or stays locked if that is also unset.
+- [ ] **`VITE_OWNER_PASSPHRASE`** — optional fallback gate phrase for
+  `/unfinished` when email/password are not set.
+- [ ] **`VITE_MEMBER_PASSPHRASE`** — for `/members-library`.
 - [ ] **`VITE_EXCHANGE_API_BASE`** — only when the Collaborations API is
   hosted somewhere real; default is same-origin `/api/exchange`. Do not
   invent a URL.
@@ -963,10 +1045,11 @@ paragraphs were replaced with short labelled lines in Stage 7 —
   With no host, every form already falls back to a letter in the reader's mail
   app — the site is usable either way.
 - [ ] Whether the moderation password will be set per environment or shared.
-- [x] Gate passphrases are no longer in source. Set
-  `VITE_OWNER_PASSPHRASE` and `VITE_MEMBER_PASSPHRASE` in `frontend/.env`
-  at build time (template: `frontend/.env.example`). Unset, both gates fail
-  closed and say so. **Author must choose the real phrases** — none are
+- [x] Owner credentials are no longer in source. Set
+  `VITE_OWNER_EMAIL` + `VITE_OWNER_PASSWORD` (preferred) and/or
+  `VITE_OWNER_PASSPHRASE` / `VITE_MEMBER_PASSPHRASE` in `frontend/.env`
+  at build time (template: `frontend/.env.example`). Unset, the gates fail
+  closed and say so. **Author must choose the real values** — none are
   invented here. On a static site the value still ships in the JS bundle
   (latch, not server security).
 
@@ -1032,3 +1115,8 @@ paragraphs were replaced with short labelled lines in Stage 7 —
 | 2026-12-09 | Chrome is brand + subtitle · Index · Motion · Theme; room breadcrumbs and redundant kickers removed | Approved |
 | 2026-12-09 | About has no biographical placeholder section; correspondence is the only contact block | Approved |
 | 2026-12-09 | Genealogy draws a branching lineage tree; empty Red Thread carries one drifting strand ornament | Approved |
+| 2026-12-10 | Entrance invitation is one golden star journey (no Enter button); star tap curls into the book | Approved |
+| 2026-12-10 | Red Thread draws a star-filled night sky with one animated crimson thread; text list stays the content | Approved |
+| 2026-12-10 | Owner signs in with email + password (`VITE_OWNER_EMAIL` / `VITE_OWNER_PASSWORD`); passphrase remains fallback | Approved |
+| 2026-12-10 | Unlocked owner switches Reader/Author view in chrome; same design; no public registration, no CMS | Approved |
+| 2026-12-10 | Centre touch no longer claims `touch-action` / rasterise until horizontal lock; edge claim preserved | Done |

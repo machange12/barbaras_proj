@@ -8,19 +8,18 @@ import { pathForNode } from '../../content/links';
 import { getRoom } from '../../content/rooms';
 import { FeatureRoom } from '../room/RoomScaffold';
 
-/* The drawing is only worth loading when there is something to draw, so it is
-   its own chunk fetched the moment a thread exists. */
-const GraphSvg = lazy(() =>
-  import('../../components/features/GraphSvg').then((m) => ({ default: m.GraphSvg })),
+/* The night sky is only worth loading when there is something to draw. */
+const ThreadSky = lazy(() =>
+  import('../../components/features/ThreadSky').then((m) => ({ default: m.ThreadSky })),
 );
 
 const room = getRoom('red-thread');
 
 /**
  * The Red Thread — the visible line between related works and concepts.
- * Same `buildGraph` data as Intellectual Genealogy, drawn as one continuous
- * set of threads rather than grouped by concept. With nothing related yet,
- * one loose strand drifts under the empty state.
+ * Drawing: a star-filled night sky with ONE crimson thread that forms the
+ * constellation gradually. Text: every connection listed as real links.
+ * With nothing related yet, one loose strand drifts under the empty state.
  */
 export function RedThreadPage() {
   if (!room) return null;
@@ -47,9 +46,9 @@ export function RedThreadPage() {
         {graph.nodes.length} records
       </p>
 
-      <div className="graph-frame">
+      <div className="graph-frame thread-sky-frame">
         <Suspense fallback={<p className="meta graph-frame__pending">Drawing the threads…</p>}>
-          <GraphSvg graph={graph} variant="thread" />
+          <ThreadSky graph={graph} />
         </Suspense>
       </div>
 

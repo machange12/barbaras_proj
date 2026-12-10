@@ -544,16 +544,14 @@ export function PageTurnStage({
         return;
       }
       const stage = event.currentTarget;
-      /* Kill scrolling for this contact before the browser can claim it —
-         the attribute alone waits a React render, which is one frame late. */
-      stage.style.touchAction = 'none';
-      stage.style.userSelect = 'none';
+      const isCoarse =
+        event.pointerType === 'touch' || event.pointerType === 'pen';
       const zone = grabZoneFor(
         event.clientX,
         event.clientY,
         window.innerWidth,
         window.innerHeight,
-        event.pointerType === 'touch' || event.pointerType === 'pen',
+        isCoarse,
       );
       /* Hover/drag affordance: CSS shows `grab` on edge/corner zones. */
       stage.dataset.zone = zone;
@@ -573,14 +571,20 @@ export function PageTurnStage({
         originPath: viewRef.current?.pathname ?? '/',
       };
       setDragging(true);
-      /* Start rasterising the outgoing page now so the turn effect can pick
-         the bitmap up the moment the gesture locks — cuts the dead time
-         between pointerdown and a sheet that tracks the finger. */
-      beginWarmCapture();
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        /* capture is a nicety; move/up still fire on the stage */
+      /* Vertical scroll must stay natural: a centre touch never claims the
+         surface, never captures the pointer, and never starts a rasterise.
+         Only an edge/corner contact (already claimed by touchstart) or a
+         mouse (no touch scroll) takes over here. Horizontal lock upgrades
+         the rest in handlePointerMove. */
+      if (!isCoarse || zone !== 'center') {
+        stage.style.touchAction = 'none';
+        stage.style.userSelect = 'none';
+        beginWarmCapture();
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+          /* capture is a nicety; move/up still fire on the stage */
+        }
       }
     },
     [reduced, webgl, leaf],
@@ -679,6 +683,16 @@ export function PageTurnStage({
         drag.gate = createTurnGate();
         gateRef.current = drag.gate;
         intentDirRef.current = dir;
+        /* Claim the surface only once horizontal intent is proven — a
+           centre drag that never locked never stole vertical scrolling. */
+        stage.style.touchAction = 'none';
+        stage.style.userSelect = 'none';
+        beginWarmCapture();
+        try {
+          event.currentTarget.setPointerCapture(drag.pointerId);
+        } catch {
+          /* already captured, or capture unavailable */
+        }
         preloadPath(target);
         /* Seed the gate with the progress already under the finger so the
            first painted frame is not stuck at 0. */

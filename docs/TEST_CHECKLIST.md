@@ -13,7 +13,7 @@ Dev-only dependencies: `vitest` + `jsdom`. Config: `frontend/vitest.config.ts`
 (separate from `vite.config.ts`, so the production build never loads the
 runner). CI runs `npm test` between lint and build.
 
-**213 tests across 12 files.**
+**231 tests across 12 files.**
 
 ### `src/content/validate.test.ts` — content model validation
 
@@ -199,15 +199,22 @@ runner). CI runs `npm test` between lint and build.
 - [x] `toggleTheme` flips light↔dark under a stubbed `matchMedia` and stops
   following the OS
 
-### `src/lib/gates.test.ts` — passphrase latches (env-only, fail closed)
+### `src/lib/gates.test.ts` — owner/member latches (env-only, fail closed)
 
 - [x] Owner gate: unset/empty `VITE_OWNER_PASSPHRASE` → not configured,
   every guess refused, tab stays locked
 - [x] Owner gate: configured phrase unlocks this tab only; wrong phrase
   refused; `lockOwner` re-locks
+- [x] Owner login: unset/empty `VITE_OWNER_EMAIL` / `VITE_OWNER_PASSWORD` →
+  not configured; login refused
+- [x] Owner login: both email and password must match (email trimmed);
+  wrong either way → false, nothing stored
+- [x] Owner view: locked stays Reader even if a view is set; unlocked may
+  switch Reader/Author; `lockOwner` resets to Reader; subscribers notified
+  on unlock, lock, and view flips (same-view set is a no-op)
 - [x] Members gate: same fail-closed and exact-match behaviour for
   `VITE_MEMBER_PASSPHRASE`
-- [x] No passphrase literal is asserted as a production default
+- [x] No passphrase or login literal is asserted as a production default
 
 ---
 
@@ -218,13 +225,16 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 ### Entrance
 
 - [ ] Cover appears once per session: ivory board, pink BARBIE, italic
-  subtitle *The Mysteries of a Philosopher*, gold frames/corners/spine, one
-  **Enter** control; Enter peels the cover away with the WebGL page curl
-  over the already-mounted foyer (canvas carries an identical picture; the
-  live cover steps aside)
-- [ ] **Escape** enters immediately; reduced motion / no WebGL falls back to
-  the book board (280 ms / 520 ms fast open) instead of the sheet
-- [ ] Focus is trapped on **Enter** while open, handed to `#main-content` after
+  subtitle *The Mysteries of a Philosopher*, gold frames/corners/spine, and
+  **one golden star** as the only invitation — it crosses the wordmark
+  B→E, sparkles at E, travels diagonally to the bottom-right page-flip
+  corner, takes one gentle jump, then rests and blinks; no Enter button
+- [ ] Tapping the resting star (or **Escape**) peels the cover away with the
+  WebGL page curl over the already-mounted foyer (canvas carries an
+  identical picture; the live cover steps aside)
+- [ ] Reduced motion / no WebGL falls back to the book board (280 ms / 520 ms
+  fast open) instead of the sheet
+- [ ] Focus is trapped on the star while open, handed to `#main-content` after
 - [ ] Footer **Enter again** replays in place and re-sets `barbie:entered`
 - [ ] A failed capture never traps the reader (board path runs; shell stays
   `inert` only until Enter)
@@ -249,10 +259,11 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
   of horizontal travel (near-zero slop); the sheet starts peeling the moment
   it mounts — the floor capture runs in the background and never blocks
   tracking; a touch that starts on an edge/corner cannot begin a vertical
-  room scroll (non-passive `touchstart` claim); centre taps still scroll the
-  room; arrows are easy to hit; forward and back swipes both work; reduced
-  motion still crossfades; tablets rasterise the floor at a lower pixel
-  ratio (phones keep 1.5)
+  room scroll (non-passive `touchstart` claim); **centre taps and centre
+  drags keep natural vertical scrolling** (no stuck `touch-action`, no
+  premature rasterise until horizontal intent locks); arrows are easy to
+  hit; forward and back swipes both work; reduced motion still crossfades;
+  tablets rasterise the floor at a lower pixel ratio (phones keep 1.5)
 - [ ] **Desktop (mouse / trackpad) pass**: hovering a page edge shows the
   `grab` cursor and click-drag starts immediately (edge band scales with
   viewport width — easier to hit on a large laptop); the sheet tracks the
@@ -288,15 +299,27 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
 ### Relationship features
 
 - [ ] Intellectual Genealogy: drawing plus the concept list; anchors land at
-  `#concept-<slug>`; every link resolves
-- [ ] The Red Thread: same graph, different stroke; every row links both ways
+  `#concept-<slug>`; every link resolves; hovering or keyboard-focusing a
+  node highlights it and its connected branches (gold, not crimson)
+- [ ] The Red Thread: star-filled night sky with **one** crimson thread that
+  draws itself through the constellation; every connection still listed as
+  real text links below; empty catalogue shows the drifting strand ornament
 - [ ] Index: search filters concepts and pieces; scope chips toggle; theme
   counts; anchors land correctly
 - [ ] Unfinished Archive: drafts only, each opening at `/unfinished/<slug>`
-- [ ] Unfinished Archive and Members' Library show their passphrase gate until
-  it is opened in the tab; deep links stay behind it, and **Close** re-locks
-- [ ] With no `VITE_*_PASSPHRASE` in the build, both gates show the
-  "not configured" notice, disable submit, and refuse every guess
+- [ ] Unfinished Archive and Members' Library show their gate until it is
+  opened in the tab; deep links stay behind it, and **Close** re-locks
+- [ ] Owner gate prefers **email + password** when `VITE_OWNER_EMAIL` /
+  `VITE_OWNER_PASSWORD` are set (falls back to passphrase when only
+  `VITE_OWNER_PASSPHRASE` is set)
+- [ ] With no owner credentials in the build, the gate shows the
+  "not configured" notice, disables submit, and refuses every guess
+- [ ] With no `VITE_MEMBER_PASSPHRASE` in the build, Members' Library shows
+  the "not configured" notice and refuses every guess
+- [ ] When unlocked, chrome shows a Reader/Author view switch (not for
+  public readers); Author's View sets `html[data-author-view='author']`;
+  lock resets to Reader
+- [ ] Members' Library shows its passphrase gate until opened
 - [ ] With an empty catalogue, each feature shows its labelled empty state and
   no graph is drawn
 
