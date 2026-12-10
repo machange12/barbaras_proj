@@ -961,10 +961,6 @@
   draft stub in the right file. `npm test` will catch a dangling `related[]`
   ref or a drifted title index.
 - [ ] **Owner / member credentials.** Set `VITE_OWNER_EMAIL` +
-  `VITE_OWNER_PASSWORD` (preferred) or `VITE_OWNER_PASSPHRASE` in
-  `frontend/.env` at build time, and `VITE_MEMBER_PASSPHRASE` for the
-  Members' Library. Unset, those gates stay locked (fail closed).
-- [ ] **Owner / member credentials.** Set `VITE_OWNER_EMAIL` +
   `VITE_OWNER_PASSWORD` (preferred owner login) and/or
   `VITE_OWNER_PASSPHRASE` / `VITE_MEMBER_PASSPHRASE` in `frontend/.env` at
   build time. Unset, the gates stay locked (fail closed). These are
