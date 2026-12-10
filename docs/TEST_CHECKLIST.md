@@ -13,7 +13,7 @@ Dev-only dependencies: `vitest` + `jsdom`. Config: `frontend/vitest.config.ts`
 (separate from `vite.config.ts`, so the production build never loads the
 runner). CI runs `npm test` between lint and build.
 
-**231 tests across 12 files.**
+**242 tests across 14 files.**
 
 ### `src/content/validate.test.ts` — content model validation
 
@@ -216,6 +216,25 @@ runner). CI runs `npm test` between lint and build.
   `VITE_MEMBER_PASSPHRASE`
 - [x] No passphrase or login literal is asserted as a production default
 
+### `src/components/entrance/EntranceCover.test.ts` — the star cover
+
+- [x] The star is the only control — no Enter button, no stray "Enter" text
+- [x] Focus lands on the star the moment the dialog opens (Escape works
+  before the first Tab; the keydown handler lives on the cover)
+- [x] Escape and a tap both start the page-flip (`data-stage="opening"`)
+  under reduced motion, without WebGL
+- [x] Reduced motion parks the star at rest (`data-star-phase="rest"`,
+  `data-motion="reduced"`)
+
+### `src/components/features/ThreadSky.test.ts` — night-sky geometry
+
+- [x] One star per graph node, every position inside the viewBox padding
+- [x] Positions are deterministic — the same graph yields the same sky
+- [x] Star ids stay attached to their stars
+- [x] Empty sky → empty path; otherwise one `M`… polyline through every
+  star in stable id order (a single thread, no second subpath)
+- [x] Repeated calls produce byte-identical path data
+
 ---
 
 ## 2. Manual browser pass (run on `npm run preview` after visual changes)
@@ -234,7 +253,9 @@ Checked at 1280×800 and 390×844, plus `prefers-reduced-motion: reduce`.
   identical picture; the live cover steps aside)
 - [ ] Reduced motion / no WebGL falls back to the book board (280 ms / 520 ms
   fast open) instead of the sheet
-- [ ] Focus is trapped on the star while open, handed to `#main-content` after
+- [ ] Focus lands on the star the moment the cover opens (so Escape works
+  before the first Tab), is trapped there while open, and is handed to
+  `#main-content` after
 - [ ] Footer **Enter again** replays in place and re-sets `barbie:entered`
 - [ ] A failed capture never traps the reader (board path runs; shell stays
   `inert` only until Enter)

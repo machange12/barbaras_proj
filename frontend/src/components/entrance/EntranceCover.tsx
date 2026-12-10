@@ -351,9 +351,13 @@ export function EntranceCover({ onEnter }: { onEnter: () => void }) {
         </div>
 
         {/* The single invitation: one golden star that has finished its journey
-            rests at the page-flip corner and blinks. Tap → page curl. */}
+            rests at the page-flip corner and blinks. Tap → page curl.
+            autoFocus puts focus here the moment the dialog opens, so Escape
+            works before the first Tab (the keydown handler lives on the
+            cover, not the document). */}
         <button
           aria-label="Enter the archive"
+          autoFocus
           className="entrance__star"
           data-phase={starPhase}
           disabled={stage !== 'idle'}

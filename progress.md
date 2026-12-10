@@ -2,7 +2,7 @@
 
 ## Project Transformation: The Reading Salon -> BARBIE
 
-**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Stage 4 (WebGL page curl; sound removed) complete. Stage 5 (light editorial palette, room renames, members gate, per-piece feedback) complete. Stage 6 (build-time title index, entry scaffolder) complete. Stage 7 (finger-driven curl, book-board entrance, dark mode, public book order) complete. Stage 8 (curl entrance, one-page Collaborations, chrome/room thinning, GenealogyTree, mailto fallbacks) complete. Stage 9 (entrance star, Red Thread night sky, Genealogy hover/focus, centre-scroll fix, owner email/password + Reader/Author view) complete. Final audit complete (env-only API host and passphrases, navigation verified). Post-Stage-9 verification 2026-12-10: lint / 231 tests / build green. **Blocked on the author:** real content, credential values, and any production API endpoint.
+**Status:** Stage 1 (redesign foundations) complete. Stage 2 (protected rooms, unified content model, relationship features, The Exchange) complete. Stage 3 (dressing: ambient ornament, Marginalia, Cabinet drawers, Books shelf with filters) complete. Stage 4 (WebGL page curl; sound removed) complete. Stage 5 (light editorial palette, room renames, members gate, per-piece feedback) complete. Stage 6 (build-time title index, entry scaffolder) complete. Stage 7 (finger-driven curl, book-board entrance, dark mode, public book order) complete. Stage 8 (curl entrance, one-page Collaborations, chrome/room thinning, GenealogyTree, mailto fallbacks) complete. Stage 9 (entrance star, Red Thread night sky, Genealogy hover/focus, centre-scroll fix, owner email/password + Reader/Author view) complete. Stage 9b (cover focus fix, star/sky test coverage) complete. Final audit complete (env-only API host and passphrases, navigation verified). Post-Stage-9b verification 2026-12-10: lint / 242 tests / build green. **Blocked on the author:** real content, credential values, and any production API endpoint.
 
 ---
 
@@ -950,6 +950,40 @@
   `npm test` **231/231**, `npm run build` green (entry 335.97 kB /
   106.46 kB gz, CSS 105.82 kB / 18.85 kB gz, lazy `ThreadSky` 2.40 kB,
   `curl` 27.13 kB / 10.46 kB gz).
+
+---
+
+### Stage 9b — Directive follow-up: cover focus fix + tests for the star and sky (2026-12-10)
+
+Re-audited the consolidated Stage 9 directive feature by feature against the
+code. Everything it named was already built and pushed (`40df7ee`); this pass
+fixed the one genuine gap the audit surfaced and added the missing tests for
+the new changes (directive §5: test new changes only).
+
+- [x] **Cover focus fix** — the Stage 9 star replaced the `autoFocus` Enter
+  button but never took focus itself, so the dialog opened with focus on
+  `<body>`: the cover's Escape handler (keyed on the cover element, not the
+  document) never saw the first Escape, and the "focus trapped on the star"
+  checklist line was untrue until the reader pressed Tab. The star now carries
+  `autoFocus` again; Escape works from the first frame. Caught by a failing
+  test before the fix.
+- [x] **New tests (+11, 231 → 242)** — `EntranceCover.test.ts` (star is the
+  only control; focus on open; Escape and tap start the reduced-motion
+  board open; reduced motion parks at rest) and `ThreadSky.test.ts`
+  (deterministic star field, viewBox bounds, ids attached, one stable
+  ordered polyline, empty sky). ThreadSky's pure geometry moved to
+  `threadGeometry.ts` — the lint rule (component-only exports) asked for it
+  and it keeps the maths testable without rendering; component behaviour
+  unchanged.
+- [x] **Skipped as already complete** — entrance journey, night sky,
+  Genealogy hover/focus, centre-scroll fix, owner login + view switch,
+  touch/wheel gesture work (Stages 7b–7d/9), navigation, branding, gates.
+- [x] **Verification**: `npm run lint` clean (zero warnings), `npx tsc -b`
+  clean, `npm test` **242/242** (14 files), `npm run build` green
+  (entry 335.98 kB / 106.47 kB gz).
+- [ ] Still with the author: real content, credential values in `.env`,
+  Exchange API host decision, physical touch/laptop pass (§2 of the
+  checklist).
 
 ---
 
